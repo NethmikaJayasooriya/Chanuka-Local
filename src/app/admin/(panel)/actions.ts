@@ -6,6 +6,7 @@ import { canManageSite, requireAdmin, type AdminSite } from "@/lib/supabase/guar
 import { createAdminClient } from "@/lib/supabase/admin";
 import { landingPath } from "@/lib/landing";
 import { submitToIndexNow } from "@/lib/indexnow";
+import { getOrCreateOrderInvoice } from "@/lib/order-invoice";
 
 function slugify(s: string) {
   return s
@@ -266,9 +267,22 @@ export async function setPaymentStatus(id: string, status: string) {
   if (!["pending", "paid", "refunded", "cancelled", "failed", "charged_back"].includes(status)) return;
   const db = createAdminClient();
   await db.from("orders").update({ payment_status: status }).eq("id", id);
+
+  if (status === "paid") {
+    try {
+      const { data: orderRow } = await db.from("orders").select("*").eq("id", id).maybeSingle();
+      if (orderRow) {
+        await getOrCreateOrderInvoice({ ...orderRow, payment_status: "paid" });
+      }
+    } catch (err) {
+      console.warn("Could not sync invoice for paid order:", err);
+    }
+  }
+
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/admin/orders");
   revalidatePath("/admin");
+  revalidatePath("/order-workflow");
 }
 
 export async function uploadDeliverable(form: FormData) {

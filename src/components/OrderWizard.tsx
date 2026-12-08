@@ -103,15 +103,32 @@ export function OrderWizard({
   const [step, setStep] = useState(preconfigured ? 1 : 0);
 
   useEffect(() => {
-    if (preconfigured || (typeof window !== "undefined" && window.location.hash === "#order-form")) {
+    const scrollToForm = () => {
       const el = document.getElementById("order-form");
       if (el) {
-        const timer = setTimeout(() => {
-          el.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 80);
-        return () => clearTimeout(timer);
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
       }
+    };
+
+    const hasOrderHash =
+      typeof window !== "undefined" && window.location.hash === "#order-form";
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (preconfigured || hasOrderHash) {
+      timer = setTimeout(scrollToForm, 100);
     }
+
+    const onHashChange = () => {
+      if (window.location.hash === "#order-form") {
+        scrollToForm();
+      }
+    };
+
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("hashchange", onHashChange);
+    };
   }, [preconfigured]);
   const initialServices = useMemo<ServiceId[]>(() => {
     const resolved = resolvePackage(initialPackage);
@@ -308,7 +325,7 @@ Notes: ${details.notes || "-"}`;
   };
 
   return (
-    <div id="order-form" className="scroll-mt-16 sm:scroll-mt-20 grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-start">
+    <div id="order-form" className="scroll-mt-20 grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-start">
       <div className="card p-4 sm:p-6 sm:p-8 shadow-xs">
         {/* Mobile Quick Order Pill */}
         <div className="lg:hidden mb-5 rounded-xl border border-brand/20 bg-brand-soft/40 px-3.5 py-2.5 flex items-center justify-between">

@@ -46,6 +46,7 @@ export default async function OrderPage({
           title="Four steps and your order is placed."
           lead="Nothing is added after this point. The total you see is the total you pay."
           crumbs={[{ label: "Order" }]}
+          showProof={false}
         />
       </div>
 

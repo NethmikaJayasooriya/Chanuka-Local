@@ -65,6 +65,20 @@ export function Header() {
   const labelCls = (active: boolean) =>
     `border-b-2 pb-0.5 ${active ? "border-brand font-semibold" : "border-transparent"}`;
 
+  const handleStartOrderClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    setMobileOpen(false);
+    if (pathname === "/order") {
+      const formEl = document.getElementById("order-form");
+      if (formEl) {
+        e.preventDefault();
+        formEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (window.location.hash !== "#order-form") {
+          window.history.replaceState(null, "", "/order#order-form");
+        }
+      }
+    }
+  };
+
   const isHome = pathname === "/";
 
   // Header background classes: transparent in hero, solid paper when scrolled past
@@ -162,7 +176,8 @@ export function Header() {
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <AccountLink className="hidden lg:inline-flex text-[13px] font-semibold text-ink-soft hover:text-brand transition-colors" />
           <Link
-            href="/order"
+            href="/order#order-form"
+            onClick={handleStartOrderClick}
             className="hidden lg:inline-flex rounded-full bg-brand px-3.5 py-2 sm:px-5 sm:py-2.5 text-[12.5px] sm:text-[13.5px] font-semibold text-paper shadow-xs hover:bg-brand-deep transition-colors whitespace-nowrap"
           >
             <span>Start order</span>
@@ -220,8 +235,8 @@ export function Header() {
                 className="block w-full rounded-full border border-line-strong bg-surface py-3 text-center text-[14px] font-semibold text-ink hover:border-brand hover:text-brand transition-colors"
               />
               <Link
-                href="/order"
-                onClick={() => setMobileOpen(false)}
+                href="/order#order-form"
+                onClick={handleStartOrderClick}
                 className="block w-full rounded-full bg-brand py-3 text-center text-[14px] font-semibold text-paper shadow-xs hover:bg-brand-deep transition-colors"
               >
                 Start Your Order

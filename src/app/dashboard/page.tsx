@@ -80,7 +80,7 @@ export default async function DashboardPage() {
           </div>
           <div className="flex items-center gap-4">
             <SignOutButton />
-            <Link href="/order" className="rounded-full bg-brand px-5 py-2.5 text-[13.5px] font-semibold text-paper transition-colors hover:bg-brand-deep">
+            <Link href="/order#order-form" className="rounded-full bg-brand px-5 py-2.5 text-[13.5px] font-semibold text-paper transition-colors hover:bg-brand-deep">
               Place another order
             </Link>
           </div>
@@ -92,7 +92,7 @@ export default async function DashboardPage() {
             <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-muted">
               When you place an order it appears here, with live progress, your uploaded CV and your final documents to download.
             </p>
-            <Link href="/order" className="mt-6 inline-block rounded-full bg-brand px-6 py-3 text-[14px] font-semibold text-paper hover:bg-brand-deep">
+            <Link href="/order#order-form" className="mt-6 inline-block rounded-full bg-brand px-6 py-3 text-[14px] font-semibold text-paper hover:bg-brand-deep">
               Start your order
             </Link>
           </div>

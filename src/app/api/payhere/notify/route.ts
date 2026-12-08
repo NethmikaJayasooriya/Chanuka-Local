@@ -12,6 +12,7 @@ import {
 } from "@/lib/payhere";
 import { SITE_KEY } from "@/lib/site";
 import { InputError, readLimitedBody } from "@/lib/request-validation";
+import { getOrCreateOrderInvoice } from "@/lib/order-invoice";
 
 export const runtime = "nodejs";
 
@@ -103,6 +104,22 @@ export async function POST(request: Request) {
     p_status_message: statusMessage || null,
   });
   if (error) return response("Server error", 500);
+
+  // If payment succeeded, automatically ensure the official invoice is marked as paid
+  if (status === 2) {
+    try {
+      const { data: fullOrder } = await db
+        .from("orders")
+        .select("*")
+        .eq("id", order.id)
+        .maybeSingle();
+      if (fullOrder) {
+        await getOrCreateOrderInvoice({ ...fullOrder, payment_status: "paid" });
+      }
+    } catch (invErr) {
+      console.warn("PayHere notification invoice generation warning:", invErr);
+    }
+  }
 
   return response("OK", 200);
 }

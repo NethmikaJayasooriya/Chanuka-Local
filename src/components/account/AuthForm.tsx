@@ -92,7 +92,7 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
         {mode === "signup" ? (
           <>Already have an account? <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold text-brand hover:underline">Sign in</Link></>
         ) : (
-          <>No account yet? <Link href={`/signup?next=${encodeURIComponent(next)}`} className="font-semibold text-brand hover:underline">Create one</Link>, or just <Link href="/order" className="font-semibold text-brand hover:underline">start an order</Link>.</>
+          <>No account yet? <Link href={`/signup?next=${encodeURIComponent(next)}`} className="font-semibold text-brand hover:underline">Create one</Link>, or just <Link href="/order#order-form" className="font-semibold text-brand hover:underline">start an order</Link>.</>
         )}
       </p>
       </form>

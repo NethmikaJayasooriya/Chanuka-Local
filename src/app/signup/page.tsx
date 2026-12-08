@@ -26,7 +26,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
             <h1 className="display text-[24px] text-ink">Create your account</h1>
             <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
               One account to place orders, upload your CV and download your documents. You can also{" "}
-              <Link href="/order" className="font-semibold text-brand">start an order</Link> and your account is created as you go.
+              <Link href="/order#order-form" className="font-semibold text-brand">start an order</Link> and your account is created as you go.
             </p>
             <Suspense fallback={null}>
               <AuthForm mode="signup" />

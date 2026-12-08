@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 /** Old global corridor URLs now served by each country mini-site. */
 const MIGRATED: Record<string, string> = {
@@ -54,6 +55,9 @@ const LEGACY_LK: Array<[string, string]> = [
 ];
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: path.resolve(__dirname),
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 95],

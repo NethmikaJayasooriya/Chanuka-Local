@@ -21,7 +21,9 @@ import {
   getOrderWorkflowData,
   sendOrderChatMessage,
   grantOrderExtraRevision,
+  getOrderInvoiceAction,
 } from "@/lib/order-workflow-actions";
+import { downloadInvoiceAsPdf } from "@/lib/generateInvoicePdf";
 
 interface Props {
   initialOrder?: FiverrOrderData;
@@ -103,6 +105,36 @@ export function FiverrOrderWorkflow({
   const [grantRevisionCount, setGrantRevisionCount] = useState<number>(1);
   const [grantRevisionNote, setGrantRevisionNote] = useState<string>("");
   const [grantSuccessNotice, setGrantSuccessNotice] = useState<string | null>(null);
+
+  // Invoice PDF download state
+  const [isDownloadingInvoice, setIsDownloadingInvoice] = useState(false);
+  const [invoiceDownloaded, setInvoiceDownloaded] = useState(false);
+
+  const handleDownloadInvoice = async () => {
+    if (isDownloadingInvoice) return;
+    setIsDownloadingInvoice(true);
+    setInvoiceDownloaded(false);
+    try {
+      let invoiceToDownload = order.invoice?.rawInvoice;
+      if (!invoiceToDownload && order.order_id) {
+        invoiceToDownload = await getOrderInvoiceAction(order.order_id);
+      }
+      if (invoiceToDownload) {
+        await downloadInvoiceAsPdf(invoiceToDownload);
+        setInvoiceDownloaded(true);
+        setTimeout(() => setInvoiceDownloaded(false), 3000);
+      } else if (order.invoice?.url) {
+        window.open(order.invoice.url, "_blank");
+      }
+    } catch (err) {
+      console.error("Failed to download invoice PDF:", err);
+      if (order.invoice?.url) {
+        window.open(order.invoice.url, "_blank");
+      }
+    } finally {
+      setIsDownloadingInvoice(false);
+    }
+  };
 
   // Chat conversation state
   const [chatOpen, setChatOpen] = useState(false);
@@ -1090,6 +1122,76 @@ export function FiverrOrderWorkflow({
                     </p>
                   </div>
 
+                  {/* Event 1b: Verified Payment & Tax Invoice */}
+                  <div className="relative">
+                    <span className="absolute -left-8 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#0284c7] text-white shadow-xs">
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </span>
+                    <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 shadow-2xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1 rounded bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800 uppercase tracking-wide">
+                              <span className="h-1.5 w-1.5 rounded-full bg-sky-600 animate-pulse" />
+                              Payment Verified
+                            </span>
+                            <span className="font-mono text-[11px] text-slate-500">
+                              {order.invoice?.invoice_number || `INV-${order.order_number}`}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[13.5px] font-bold text-slate-900">
+                            Official Tax Invoice &amp; Payment Receipt
+                          </p>
+                          <p className="text-[12px] text-slate-600">
+                            Total Paid: <strong className="text-slate-900">{order.currency_symbol}{order.total_price.toFixed(2)} {order.currency}</strong> · Issued {order.invoice?.issue_date || order.order_date}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {order.invoice?.url && (
+                            <a
+                              href={order.invoice.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition"
+                            >
+                              <svg className="h-3.5 w-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                              </svg>
+                              View Online
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={handleDownloadInvoice}
+                            disabled={isDownloadingInvoice}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white px-3.5 py-1.5 text-[12px] font-bold shadow-xs transition disabled:opacity-60 cursor-pointer"
+                          >
+                            {isDownloadingInvoice ? (
+                              <>
+                                <span className="h-3.5 w-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                                Generating PDF...
+                              </>
+                            ) : invoiceDownloaded ? (
+                              <>
+                                <span>✓</span> Downloaded!
+                              </>
+                            ) : (
+                              <>
+                                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                                Download PDF
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Event 2: Requirements Brief */}
                   <div className="relative">
                     <span className={`absolute -left-8 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-white shadow-xs ${
@@ -1666,7 +1768,12 @@ export function FiverrOrderWorkflow({
                   </div>
 
                   <div className="mt-6 border-t border-[#f4f5f7] pt-5">
-                    <h4 className="text-[14px] font-bold text-[#222325]">Payment Summary</h4>
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-[14px] font-bold text-[#222325]">Payment Summary</h4>
+                      <span className="rounded-full bg-[#eefaf4] px-2.5 py-0.5 text-[11px] font-bold text-[#15803d]">
+                        ✓ Paid in Full
+                      </span>
+                    </div>
                     <div className="mt-3 flex justify-between text-[13px] border-b border-[#f4f5f7] pb-2">
                       <span className="text-[#62646a]">Subtotal</span>
                       <span className="font-semibold text-[#222325]">{order.currency_symbol}{order.total_price.toFixed(2)}</span>
@@ -1674,6 +1781,61 @@ export function FiverrOrderWorkflow({
                     <div className="mt-2 flex justify-between text-[14.5px] font-bold">
                       <span className="text-[#222325]">Total Paid</span>
                       <span className="text-[#1dbf73]">{order.currency_symbol}{order.total_price.toFixed(2)}</span>
+                    </div>
+
+                    {/* Official Tax Invoice & Payment Receipt Card */}
+                    <div className="mt-4 rounded-xl border border-[#e4e5e7] bg-[#fafbfc] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+                          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                          </svg>
+                        </div>
+                        <div>
+                          <p className="text-[13px] font-bold text-[#222325]">
+                            Tax Invoice &amp; Payment Receipt
+                          </p>
+                          <p className="font-mono text-[11px] text-[#74767e]">
+                            {order.invoice?.invoice_number || `INV-${order.order_number}`}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {order.invoice?.url && (
+                          <a
+                            href={order.invoice.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-lg border border-[#e4e5e7] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#475569] hover:bg-[#f1f5f9] shadow-2xs transition"
+                          >
+                            View
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleDownloadInvoice}
+                          disabled={isDownloadingInvoice}
+                          className="rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white px-3.5 py-1.5 text-[12px] font-bold shadow-xs transition disabled:opacity-60 cursor-pointer flex items-center gap-1.5"
+                        >
+                          {isDownloadingInvoice ? (
+                            <>
+                              <span className="h-3 w-3 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                              Generating PDF...
+                            </>
+                          ) : invoiceDownloaded ? (
+                            <>
+                              <span>✓</span> Downloaded!
+                            </>
+                          ) : (
+                            <>
+                              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                              </svg>
+                              Download PDF
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1918,6 +2080,23 @@ export function FiverrOrderWorkflow({
                 <div className="flex justify-between">
                   <dt className="text-[#74767e]">Order reference</dt>
                   <dd className="font-mono text-[11px] text-[#74767e]">#{order.order_number}</dd>
+                </div>
+                <div className="flex justify-between items-center pt-2 border-t border-[#f4f5f7]">
+                  <dt className="text-[#74767e]">Official Invoice</dt>
+                  <dd className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-[#74767e]">
+                      {order.invoice?.invoice_number || `INV-${order.order_number}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleDownloadInvoice}
+                      disabled={isDownloadingInvoice}
+                      title="Download Official Tax Invoice PDF"
+                      className="inline-flex items-center gap-1 rounded bg-sky-50 hover:bg-sky-100 text-[#0284c7] border border-sky-200 px-2 py-0.5 text-[11px] font-bold cursor-pointer transition disabled:opacity-60"
+                    >
+                      {isDownloadingInvoice ? "..." : invoiceDownloaded ? "✓ PDF" : "⬇ PDF"}
+                    </button>
+                  </dd>
                 </div>
               </dl>
             </div>

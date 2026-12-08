@@ -21,7 +21,7 @@ export function PriceList({ service, orderLinks = true }: { service?: ServiceId;
             {levels.map((level) => {
               const price = formatLKR(TIER_PRICES[tier.id][id][level.id]);
               const pkg = packages.find((item) => item.includes.length === 1 && item.includes[0] === id)!;
-              return <td key={level.id} className="p-4 sm:p-5 font-semibold whitespace-nowrap">{orderLinks ? <Link className="underline decoration-[#b9862f]/60 underline-offset-4 hover:decoration-current" href={`/order?package=${pkg.id}&tier=${tier.id}&level=${level.id}&delivery=normal`} aria-label={`Order ${tier.name} ${services[id].name} for ${level.name}: ${price}`}>{price}</Link> : price}</td>;
+              return <td key={level.id} className="p-4 sm:p-5 font-semibold whitespace-nowrap">{orderLinks ? <Link className="underline decoration-[#b9862f]/60 underline-offset-4 hover:decoration-current" href={`/order?package=${pkg.id}&tier=${tier.id}&level=${level.id}&delivery=normal#order-form`} aria-label={`Order ${tier.name} ${services[id].name} for ${level.name}: ${price}`}>{price}</Link> : price}</td>;
             })}
           </tr>)}</tbody>
         </table>

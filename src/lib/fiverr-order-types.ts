@@ -61,6 +61,17 @@ export interface OrderItem {
   price: number;
 }
 
+export interface OrderInvoiceSummary {
+  id: string;
+  invoice_number: string;
+  status: "draft" | "sent" | "paid" | "cancelled" | "overdue";
+  total: number;
+  currency: string;
+  issue_date: string;
+  url: string;
+  rawInvoice?: any;
+}
+
 export interface FiverrOrderData {
   order_id: string;
   order_number: string;
@@ -112,6 +123,7 @@ export interface FiverrOrderData {
   };
   extension_request?: ExtensionRequest;
   chat_messages?: OrderChatMessage[];
+  invoice?: OrderInvoiceSummary;
 }
 
 // Authentic sample matching the user's uploaded Fiverr screenshot exactly!
@@ -255,5 +267,14 @@ export const INITIAL_FIVERR_ORDER: FiverrOrderData = {
     comment: "Very friendly and decisive client with clear expectations. Would love to collaborate again!",
     rating: 5.0,
     created_at: "May 2, 2026, 6:02 PM",
+  },
+  invoice: {
+    id: "demo-inv-1",
+    invoice_number: "INV-FO908389601",
+    status: "paid",
+    total: 375.3,
+    currency: "USD",
+    issue_date: "Apr 14, 2026",
+    url: "/invoice/demo-inv-1",
   },
 };

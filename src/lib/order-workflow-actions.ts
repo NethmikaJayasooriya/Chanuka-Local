@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { supabaseConfigured } from "@/lib/supabase/guard";
 import { SITE_KEY } from "@/lib/site";
+import type { Invoice } from "@/lib/invoices";
+import { getOrCreateOrderInvoice } from "@/lib/order-invoice";
 import {
   type FiverrOrderData,
   type DeliverableFile,
@@ -187,6 +189,14 @@ export async function getOrderWorkflowData(orderId?: string): Promise<FiverrOrde
       console.warn("Order not found in DB, using fallback:", orderId);
       const overrides = memoryTimelineStore.__orderOverrides?.[orderId] || {};
       return { ...INITIAL_FIVERR_ORDER, order_id: orderId, ...overrides };
+    }
+
+    // 1b. Fetch or auto-create official invoice for this order
+    let orderInvoice: Invoice | null = null;
+    try {
+      orderInvoice = await getOrCreateOrderInvoice(o);
+    } catch (invErr) {
+      console.warn("Could not load/create invoice for order workflow:", invErr);
     }
 
     // 2. Fetch from existing untouched 'intake_submissions' (onboarding brief)
@@ -614,6 +624,18 @@ export async function getOrderWorkflowData(orderId?: string): Promise<FiverrOrde
       extension_request: activeExtension,
       ...overrides,
       chat_messages: allChatMessages,
+      invoice: orderInvoice
+        ? {
+            id: orderInvoice.id,
+            invoice_number: orderInvoice.invoice_number,
+            status: orderInvoice.status,
+            total: orderInvoice.total,
+            currency: orderInvoice.currency,
+            issue_date: orderInvoice.issue_date,
+            url: `/invoice/${orderInvoice.id}`,
+            rawInvoice: orderInvoice,
+          }
+        : overrides.invoice,
     };
   } catch (e) {
     console.error("Failed to load order workflow data:", e);
@@ -1460,4 +1482,26 @@ export async function sendOrderChatMessage({
   revalidatePath(`/admin/orders/${orderId}`);
   return { success: true, message: newMsg };
 }
+
+/**
+ * Server action to retrieve the full official invoice for an order.
+ */
+export async function getOrderInvoiceAction(orderId: string): Promise<Invoice | null> {
+  if (!orderId) return null;
+  if (!supabaseConfigured()) {
+    const memory = memoryTimelineStore.__orderOverrides?.[orderId]?.invoice?.rawInvoice;
+    if (memory) return memory;
+    return null;
+  }
+  try {
+    const db = createAdminClient();
+    const o = await resolveOrderRow(db, orderId);
+    if (!o) return null;
+    return await getOrCreateOrderInvoice(o);
+  } catch (err) {
+    console.error("Failed to load invoice action:", err);
+    return null;
+  }
+}
+
 
