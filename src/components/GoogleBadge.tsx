@@ -20,7 +20,7 @@ export function GoogleBadge({ dark = false }: { dark?: boolean }) {
       className="group flex flex-col items-center text-center shrink-0 w-full sm:w-[220px] transition-transform duration-200 hover:scale-[1.02]"
     >
       {/* Top: Google Wordmark (Prominent size) */}
-      <div className="flex items-center text-[36px] sm:text-[40px] font-bold tracking-[-0.03em] select-none leading-none mb-2">
+      <div className="flex items-center text-[30px] sm:text-[34px] font-bold tracking-[-0.03em] select-none leading-none mb-1.5">
         <span className="text-[#4285F4]">G</span>
         <span className="text-[#EA4335]">o</span>
         <span className="text-[#FBBC05]">o</span>
@@ -67,7 +67,7 @@ export function GoogleBadge({ dark = false }: { dark?: boolean }) {
 
       {/* Action Button */}
       <span
-        className={`mt-3 inline-flex items-center justify-center gap-1.5 w-full max-w-[190px] rounded-full text-[13px] font-bold py-2.5 px-4 shadow-sm transition-all ${
+        className={`mt-3 inline-flex items-center justify-center gap-1.5 w-full max-w-[190px] rounded-full text-[13px] font-semibold py-2.5 px-4 shadow-sm group-hover:shadow-md transition-all ${
           dark
             ? "bg-[#c5b59a] text-[#0c0d10] hover:bg-[#d8cbbb]"
             : "bg-brand text-paper group-hover:bg-brand-deep"

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Badge, Card, PageTitle, Stat } from "@/components/admin/ui";
+import { Badge, Card, OrderStatusBadge, PageTitle, Stat } from "@/components/admin/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isPayHereConfigured } from "@/lib/payhere";
 import { requireAdmin, resolveAdminSite, supabaseConfigured } from "@/lib/supabase/guard";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +14,21 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const sites = selected ? [selected] : access.sites;
   const db = createAdminClient();
 
+  const payHereReady = isPayHereConfigured();
+  let ordersNewQ = db.from("orders").select("id", { count: "exact", head: true }).in("site", sites).eq("status", "new");
+  let ordersActiveQ = db.from("orders").select("id", { count: "exact", head: true }).in("site", sites).in("status", ["new", "in_progress", "revision"]);
+  if (payHereReady) {
+    ordersNewQ = ordersNewQ.eq("payment_status", "paid");
+    ordersActiveQ = ordersActiveQ.eq("payment_status", "paid");
+  }
+
   const [ordersNew, ordersActive, briefsNew, postsPub, recentOrders, recentBriefs] =
     await Promise.all([
-      db.from("orders").select("id", { count: "exact", head: true }).in("site", sites).eq("status", "new"),
-      db.from("orders").select("id", { count: "exact", head: true }).in("site", sites).in("status", ["new", "in_progress", "revision"]),
+      ordersNewQ,
+      ordersActiveQ,
       db.from("intake_submissions").select("id", { count: "exact", head: true }).in("site", sites).eq("handled", false),
       db.from("blog_posts").select("id", { count: "exact", head: true }).in("site", sites).eq("status", "published"),
-      db.from("orders").select("id,ref,package_name,customer_name,status,total_usd,created_at").in("site", sites).order("created_at", { ascending: false }).limit(6),
+      db.from("orders").select("id,ref,package_name,customer_name,status,payment_status,total_usd,created_at").in("site", sites).order("created_at", { ascending: false }).limit(6),
       db.from("intake_submissions").select("id,name,target_role,created_at,handled").in("site", sites).order("created_at", { ascending: false }).limit(6),
     ]);
 
@@ -47,7 +56,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
                   <p className="truncate text-[13.5px] font-medium text-ink">{o.package_name ?? "Order"} · {o.customer_name ?? "-"}</p>
                   <p className="text-[12px] text-muted">{o.ref} · {new Date(o.created_at).toLocaleDateString()}</p>
                 </div>
-                <Badge status={o.status} />
+                <OrderStatusBadge status={o.status} paymentStatus={o.payment_status} />
               </Link>
             ))}
             {(recentOrders.data ?? []).length === 0 && <p className="py-4 text-[13px] text-muted">No orders yet.</p>}

@@ -49,6 +49,23 @@ export function Badge({ status, label }: { status: string; label?: string }) {
   );
 }
 
+/** Shows "awaiting payment" when a newly created order has not been paid yet. */
+export function OrderStatusBadge({
+  status,
+  paymentStatus,
+}: {
+  status: string;
+  paymentStatus?: string | null;
+}) {
+  const unpaidNew = status === "new" && paymentStatus !== "paid";
+  return (
+    <Badge
+      status={unpaidNew ? "draft" : status}
+      label={unpaidNew ? "awaiting payment" : undefined}
+    />
+  );
+}
+
 export function EmptyState({ children }: { children: React.ReactNode }) {
   return (
     <div className="rounded-2xl border border-dashed border-line-strong bg-white p-6 text-center text-[14px] text-muted sm:p-10">

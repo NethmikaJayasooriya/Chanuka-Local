@@ -225,6 +225,7 @@ export function IntakeForm({
         cv_upload_failed: "Your CV could not be uploaded. Your entries are still here; please try again.",
         not_signed_in: "Your session has expired. Please sign in again before submitting this order's brief.",
         order_not_found: "This order is not available in your account. Please open the correct order from your dashboard.",
+        payment_required: "Please complete your payment before submitting your brief.",
         invalid_details: "Please check your name, email, phone and target job position.",
       };
       setError(errors[data.reason] ?? "Your brief was not saved. Your entries are still here; please try again.");

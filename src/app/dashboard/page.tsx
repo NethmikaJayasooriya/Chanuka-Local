@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MailIcon } from "@/components/CountryFlags";
 import { SignOutButton } from "@/components/account/SignOutButton";
 import { getMyBriefOrderIds, getMyDeliverables, getMyName, getMyOrders } from "@/lib/customer";
+import { isPayHereConfigured } from "@/lib/payhere";
 import { requireUser } from "@/lib/supabase/guard";
 import { usd } from "@/lib/pricing";
 import { site } from "@/lib/site";
@@ -28,7 +29,10 @@ const PAYMENT_LABEL: Record<string, string> = {
   cancelled: "Payment cancelled", refunded: "Refunded", charged_back: "Charged back",
 };
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ status, paid }: { status: string; paid: boolean }) {
+  if (!paid && status !== "cancelled") {
+    return <span className="rounded-full bg-amber-100 px-3 py-1 text-[12px] font-semibold text-amber-700">Awaiting payment</span>;
+  }
   const tone =
     status === "completed"
       ? "bg-green-100 text-green-700"
@@ -56,6 +60,7 @@ function Dot({ state }: { state: "done" | "current" | "todo" }) {
 
 export default async function DashboardPage() {
   await requireUser();
+  const payHereReady = isPayHereConfigured();
   const [name, orders, deliverables, briefOrders] = await Promise.all([
     getMyName(),
     getMyOrders(),
@@ -105,10 +110,14 @@ export default async function DashboardPage() {
               const hasDraft = files.length > 0 || ["draft_delivered", "revision", "completed"].includes(o.status);
               const done = o.status === "completed";
               const stages: Array<{ label: string; note: string; state: "done" | "current" | "todo" }> = [
-                { label: "Order placed", note: `${o.package_name}, ${o.level_name}.`, state: "done" },
-                { label: "Payment", note: paid ? "Payment verified." : "Pending. Open checkout to pay securely or request an invoice.", state: paid ? "done" : "current" },
-                { label: "Brief and CV", note: hasBrief ? "Received." : "Upload your CV and complete your brief.", state: hasBrief ? "done" : paid ? "current" : "todo" },
-                { label: "Writing", note: "Your document is being written.", state: done || hasDraft ? "done" : hasBrief ? "current" : "todo" },
+                {
+                  label: "Order placed",
+                  note: paid ? `${o.package_name}, ${o.level_name}.` : `${o.package_name}, ${o.level_name}. Complete payment to place your order.`,
+                  state: paid ? "done" : "todo",
+                },
+                { label: "Payment", note: paid ? "Payment verified." : "Pending. Complete payment at checkout to confirm your order.", state: paid ? "done" : "current" },
+                { label: "Brief and CV", note: hasBrief ? "Received." : paid ? "Upload your CV and complete your brief." : "Unlocks after payment.", state: hasBrief ? "done" : paid ? "current" : "todo" },
+                { label: "Writing", note: "Your document is being written.", state: done || hasDraft ? "done" : paid && hasBrief ? "current" : "todo" },
                 { label: "Draft and revision", note: "Draft delivered here, one revision round.", state: done ? "done" : hasDraft ? "current" : "todo" },
                 { label: "Final documents", note: "Your final files, ready to download.", state: done ? "done" : "todo" },
               ];
@@ -124,7 +133,7 @@ export default async function DashboardPage() {
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
-                      <StatusBadge status={o.status} />
+                      <StatusBadge status={o.status} paid={paid} />
                       <span className={`rounded-full px-3 py-1 text-[12px] font-semibold ${paid ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
                         {PAYMENT_LABEL[o.payment_status] ?? "Payment pending"}
                       </span>
@@ -146,9 +155,9 @@ export default async function DashboardPage() {
 
                     <div className="space-y-4">
                       <Link href={`/checkout?order=${o.id}`} className="block rounded-[12px] border border-brand px-4 py-3 text-center text-[13.5px] font-semibold text-brand hover:bg-brand-soft">
-                        {paid ? "View payment details" : "Open payment checkout"}
+                        {paid ? "View payment details" : "Complete payment"}
                       </Link>
-                      {!hasBrief && (
+                      {!hasBrief && (paid || !payHereReady) && (
                         <Link href={`/intake?order=${o.id}`} className="block rounded-[12px] bg-brand px-4 py-3 text-center text-[13.5px] font-semibold text-paper hover:bg-brand-deep">
                           Upload CV and complete brief
                         </Link>
@@ -177,15 +186,17 @@ export default async function DashboardPage() {
                           </ul>
                         )}
                       </div>
-                      <Link
-                        href={`/order-workflow?id=${o.id}&role=buyer`}
-                        className="flex items-center justify-center gap-2 rounded-[12px] bg-[#1dbf73] px-4 py-2.5 text-[13px] font-bold text-white shadow-xs hover:bg-[#19a463] transition"
-                      >
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                        </svg>
-                        <span>Open Order Hub &amp; Revisions</span>
-                      </Link>
+                      {(paid || !payHereReady) && (
+                        <Link
+                          href={`/order-workflow?id=${o.id}&role=buyer`}
+                          className="flex items-center justify-center gap-2 rounded-[12px] bg-[#1dbf73] px-4 py-2.5 text-[13px] font-bold text-white shadow-xs hover:bg-[#19a463] transition"
+                        >
+                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                          </svg>
+                          <span>Open Order Hub &amp; Revisions</span>
+                        </Link>
+                      )}
                       <a href={`mailto:${site.email}?subject=${encodeURIComponent(`About order ${o.ref}`)}`} className="flex items-center justify-center gap-2 rounded-[12px] border border-line px-4 py-2.5 text-[13px] font-semibold text-ink hover:border-brand hover:text-brand">
                         <MailIcon className="h-4 w-4 text-accent" />
                         <span>Message about this order</span>

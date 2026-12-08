@@ -744,7 +744,7 @@ Notes: ${details.notes || "-"}`;
                   disabled={busy}
                   className="block w-full rounded-full bg-brand px-6 py-3.5 text-center text-[15px] font-semibold text-paper transition-colors hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {busy ? "Placing your order..." : "Place order and continue to payment"}
+                  {busy ? "Continuing to payment..." : "Continue to payment"}
                 </button>
               ) : (
                 <Link

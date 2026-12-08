@@ -4,6 +4,7 @@ import { SITE_KEY } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseConfigured } from "@/lib/supabase/guard";
 import { resolveOrder } from "@/lib/pricing";
+import { isPayHereConfigured } from "@/lib/payhere";
 import { randomUUID } from "node:crypto";
 import { InputError, assertSameOrigin, inputText, readLimitedBody } from "@/lib/request-validation";
 
@@ -60,17 +61,21 @@ export async function POST(request: Request) {
       if (!/^[0-9a-f-]{36}$/i.test(existingOrderId)) throw new InputError("invalid_order");
       const { data: owned } = await db
         .from("orders")
-        .select("id")
+        .select("id, payment_status")
         .eq("id", existingOrderId)
         .eq("user_id", userId)
         .eq("site", SITE_KEY)
         .maybeSingle();
       if (!owned) throw new InputError("order_not_found", 404);
+      if (isPayHereConfigured() && owned.payment_status !== "paid") {
+        throw new InputError("payment_required", 402);
+      }
       orderId = owned.id;
     }
 
     // Legacy / guest path: no pre-created order, build one from the summary.
     if (!orderId) {
+      if (isPayHereConfigured()) throw new InputError("payment_required", 402);
       const orderRaw = form.get("order");
       if (orderRaw) {
         try {

@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { site } from "@/lib/site";
 import { redirect } from "next/navigation";
 import { getMyOrder, orderHasBrief } from "@/lib/customer";
+import { isPayHereConfigured } from "@/lib/payhere";
 import { requireUser, supabaseConfigured } from "@/lib/supabase/guard";
 
 export const metadata: Metadata = {
@@ -45,8 +46,9 @@ export default async function ConfirmationPage({
     await requireUser(`/order/confirmation?order=${encodeURIComponent(order)}`);
     const savedOrder = await getMyOrder(order);
     if (!savedOrder) redirect("/dashboard");
-    if (!(await orderHasBrief(order))) redirect(`/intake?order=${encodeURIComponent(order)}`);
     paymentPending = savedOrder.payment_status !== "paid";
+    if (paymentPending && isPayHereConfigured()) redirect(`/checkout?order=${encodeURIComponent(order)}`);
+    if (!(await orderHasBrief(order))) redirect(`/intake?order=${encodeURIComponent(order)}`);
   }
   return (
     <>

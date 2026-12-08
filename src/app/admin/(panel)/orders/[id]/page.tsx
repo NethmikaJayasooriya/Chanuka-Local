@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrderControls } from "./OrderControls";
 import { uploadDeliverable, deleteDeliverable } from "../../actions";
-import { Badge, Card } from "@/components/admin/ui";
+import { Card, OrderStatusBadge } from "@/components/admin/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canManageSite, requireAdmin, supabaseConfigured } from "@/lib/supabase/guard";
 
@@ -53,7 +53,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[22px] font-bold text-ink">{o.ref}</h1>
-          <Badge status={o.status} />
+          <OrderStatusBadge status={o.status} paymentStatus={o.payment_status} />
         </div>
         <div className="flex items-center gap-2.5">
           <Link

@@ -118,7 +118,13 @@ export default async function CheckoutPage({
       <>
         <PageHeader
           eyebrow="Checkout"
-          title={paid ? "Payment received. Let us continue." : "Reserve your slot, then upload your CV."}
+          title={
+            paid
+              ? "Payment received. Let us continue."
+              : payHereReady
+                ? "Complete payment to confirm your order."
+                : "Reserve your slot, then upload your CV."
+          }
           crumbs={[{ label: "Order", href: "/order" }, { label: "Checkout" }]}
         />
         <section className="py-8 sm:py-12 lg:py-16">
@@ -141,7 +147,19 @@ export default async function CheckoutPage({
                 </span>
               </div>
               <p className="mt-1.5 text-[13.5px] text-muted">
-                Your order <span className="font-semibold text-ink">{order.ref}</span> is saved to your account. You can complete your brief and CV upload now; writing starts once payment is confirmed.
+                {paid ? (
+                  <>
+                    Payment for <span className="font-semibold text-ink">{order.ref}</span> is confirmed. Complete your brief and CV upload next so writing can begin.
+                  </>
+                ) : payHereReady ? (
+                  <>
+                    Order reference <span className="font-semibold text-ink">{order.ref}</span> is awaiting payment. Complete payment below to confirm your order and unlock your brief and CV upload.
+                  </>
+                ) : (
+                  <>
+                    Your order <span className="font-semibold text-ink">{order.ref}</span> is saved to your account. You can complete your brief and CV upload now; writing starts once payment is confirmed.
+                  </>
+                )}
               </p>
 
               {params.payment === "cancelled" && !paid && (
@@ -179,10 +197,6 @@ export default async function CheckoutPage({
                 <>
                   <PayHerePaymentForm orderId={order.id} defaultPhone={order.customer_phone ?? ""} sandbox={sandbox} />
                   <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                    <Link href={intakeHref} className="text-center text-[13.5px] font-semibold text-brand underline underline-offset-4">
-                      Complete my brief before paying
-                    </Link>
-                    <span className="hidden text-line-strong sm:inline">·</span>
                     <a href={`mailto:${site.email}?subject=${encodeURIComponent(`Payment help: ${order.ref}`)}`} className="text-center text-[13.5px] font-medium text-muted hover:text-brand">
                       Get payment help
                     </a>

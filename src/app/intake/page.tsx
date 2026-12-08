@@ -13,6 +13,7 @@ import {
   type LevelId,
 } from "@/lib/pricing";
 import { getMyOrder } from "@/lib/customer";
+import { isPayHereConfigured } from "@/lib/payhere";
 import { requireUser, supabaseConfigured } from "@/lib/supabase/guard";
 
 export const metadata: Metadata = {
@@ -34,6 +35,9 @@ export default async function IntakePage({
     await requireUser(`/intake?order=${params.order}`);
     const ord = await getMyOrder(params.order);
     if (!ord) redirect("/order");
+    if (isPayHereConfigured() && ord.payment_status !== "paid") {
+      redirect(`/checkout?order=${encodeURIComponent(ord.id)}`);
+    }
     const summaryText = [ord.package_name, ord.level_name, ord.delivery_window].filter(Boolean).join(" · ");
     return (
       <>
@@ -55,6 +59,10 @@ export default async function IntakePage({
         </section>
       </>
     );
+  }
+
+  if (supabaseConfigured() && isPayHereConfigured()) {
+    redirect("/order");
   }
 
   const tier: TierId = params.tier === "signature" ? "signature" : "essential";
