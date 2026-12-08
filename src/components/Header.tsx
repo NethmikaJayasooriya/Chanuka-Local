@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountLink } from "@/components/account/AccountLink";
+import logoMark from "../../public/logo-mark.png";
 
 const servicesList = [
   { label: "ATS Friendly CV", href: "/cv-writing", desc: "Built to beat parsers and grab hiring managers" },
@@ -110,10 +111,10 @@ export function Header() {
             className="group flex items-center gap-2 sm:gap-2.5 tracking-tight font-display text-[17px] sm:text-[23px] font-bold transition-colors shrink-0 text-ink"
           >
             <img
-              src="/logo-mark.png"
+              src={logoMark.src}
               alt=""
-              width={476}
-              height={310}
+              width={logoMark.width}
+              height={logoMark.height}
               className="brand-mark shrink-0 transition-all"
             />
             <span className="flex items-baseline">

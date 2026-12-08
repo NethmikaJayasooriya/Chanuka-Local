@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { site } from "@/lib/site";
 import { MailIcon } from "./CountryFlags";
+import logoMark from "../../public/logo-mark.png";
 
 const columns = [
   {
@@ -65,7 +66,7 @@ export function Footer() {
               aria-label="Chanuka Jeewantha home"
               className="group inline-flex items-center gap-2.5 tracking-tight font-display text-[21px] font-bold text-ink hover:opacity-95 transition-opacity"
             >
-              <img src="/logo-mark.png" alt="" width={476} height={310} className="brand-mark shrink-0" />
+              <img src={logoMark.src} alt="" width={logoMark.width} height={logoMark.height} className="brand-mark shrink-0" />
               <span className="inline-flex items-baseline">
                 <span className="tracking-[-0.03em] font-extrabold">Chanuka Jeewantha</span>
                 <span className="text-accent text-[26px] leading-none ml-0.5 font-bold">.</span>

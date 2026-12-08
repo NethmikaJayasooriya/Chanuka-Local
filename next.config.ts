@@ -58,6 +58,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
   },
+  experimental: {
+    // Avoid Turbopack spawning runaway child node.exe processes & 1GB+ Windows dev cache compaction locks
+    turbopackPluginRuntimeStrategy: "workerThreads",
+    turbopackFileSystemCacheForDev: false,
+    webpackMemoryOptimizations: true,
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 95],
