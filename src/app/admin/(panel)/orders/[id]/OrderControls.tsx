@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveOrderNotes, setPaymentStatus, updateOrderStatus } from "../../actions";
 import { Card } from "@/components/admin/ui";
+import { DeleteOrderButton } from "@/components/admin/DeleteOrderButton";
 
 const STATUSES = [
   ["new", "New"],
@@ -13,7 +14,7 @@ const STATUSES = [
   ["cancelled", "Cancelled"],
 ] as const;
 
-export function OrderControls({ id, status, payment, notes }: { id: string; status: string; payment: string; notes: string }) {
+export function OrderControls({ id, orderRef, status, payment, notes }: { id: string; orderRef: string; status: string; payment: string; notes: string }) {
   const [pending, start] = useTransition();
   const [note, setNote] = useState(notes);
   const [saved, setSaved] = useState(false);
@@ -61,6 +62,8 @@ export function OrderControls({ id, status, payment, notes }: { id: string; stat
       >
         {saved ? "Saved" : "Save notes"}
       </button>
+
+      <DeleteOrderButton id={id} orderRef={orderRef} redirectTo="/admin/orders" variant="card" />
     </Card>
   );
 }

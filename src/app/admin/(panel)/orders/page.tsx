@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { EmptyState, OrderStatusBadge, PageTitle } from "@/components/admin/ui";
 import { SiteFilter, SiteBadge } from "@/components/admin/SiteFilter";
+import { DeleteOrderButton } from "@/components/admin/DeleteOrderButton";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin, resolveAdminSite, supabaseConfigured } from "@/lib/supabase/guard";
 
@@ -46,6 +47,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold">Payment</th>
                 <th className="px-4 py-3 font-semibold">Date</th>
+                <th className="px-4 py-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -75,6 +77,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     </span>
                   </td>
                   <td data-label="Date" className="px-4 py-3 text-[12.5px] text-muted">{new Date(o.created_at).toLocaleDateString()}</td>
+                  <td data-label="Actions" className="px-4 py-3 md:text-right">
+                    <div className="inline-flex justify-end">
+                      <DeleteOrderButton id={o.id} orderRef={o.ref} variant="row" />
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -162,6 +162,36 @@ export async function saveOrderNotes(id: string, admin_notes: string) {
   revalidatePath(`/admin/orders/${id}`);
 }
 
+export async function deleteOrder(id: string): Promise<{ ok: boolean; error?: string }> {
+  await authorizeRecord("orders", id);
+  const db = createAdminClient();
+
+  const { data: delivRows } = await db
+    .from("deliverables")
+    .select("file_path")
+    .eq("order_id", id);
+
+  const storagePaths = (delivRows ?? [])
+    .map((r) => r.file_path)
+    .filter((p): p is string => typeof p === "string" && p.length > 0 && !p.includes(":"));
+
+  if (storagePaths.length > 0) {
+    await db.storage.from("deliverables").remove(storagePaths);
+  }
+
+  const { error } = await db.from("orders").delete().eq("id", id);
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  revalidatePath("/order-workflow");
+  return { ok: true };
+}
+
 export async function markBriefHandled(id: string, handled: boolean) {
   await authorizeRecord("intake_submissions", id);
   const db = createAdminClient();

@@ -159,7 +159,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           </div>
         </Card>
 
-        <OrderControls id={o.id} status={o.status} payment={o.payment_status ?? "pending"} notes={o.admin_notes ?? ""} />
+        <OrderControls id={o.id} orderRef={o.ref} status={o.status} payment={o.payment_status ?? "pending"} notes={o.admin_notes ?? ""} />
       </div>
     </>
   );
