@@ -1,6 +1,9 @@
 import { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { FiverrOrderWorkflow } from "@/components/fiverr-order/FiverrOrderWorkflow";
+import { getMyOrder } from "@/lib/customer";
 import { getOrderWorkflowData } from "@/lib/order-workflow-actions";
+import { isPayHereConfigured } from "@/lib/payhere";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser, supabaseConfigured } from "@/lib/supabase/guard";
 
@@ -44,6 +47,13 @@ export default async function OrderWorkflowPage({
   // If role is explicitly in query string (?role=buyer or ?role=seller), respect it.
   // Otherwise, default to "seller" only for admins, and "buyer" for customers.
   const resolvedRole: "seller" | "buyer" = role || (isAdmin ? "seller" : "buyer");
+
+  if (!isAdmin && id && id !== "sample" && id !== "fiverr-cv-sample-1" && supabaseConfigured() && isPayHereConfigured()) {
+    const ord = await getMyOrder(id);
+    if (ord && ord.payment_status !== "paid") {
+      redirect(`/checkout?order=${encodeURIComponent(ord.id)}`);
+    }
+  }
 
   const [activeOrder, availableOrders] = await Promise.all([
     getOrderWorkflowData(id),

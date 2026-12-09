@@ -49,6 +49,8 @@ export default async function ConfirmationPage({
     paymentPending = savedOrder.payment_status !== "paid";
     if (paymentPending && isPayHereConfigured()) redirect(`/checkout?order=${encodeURIComponent(order)}`);
     if (!(await orderHasBrief(order))) redirect(`/intake?order=${encodeURIComponent(order)}`);
+  } else if (!order && supabaseConfigured() && isPayHereConfigured()) {
+    redirect("/order#order-form");
   }
   return (
     <>
