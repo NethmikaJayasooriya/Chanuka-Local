@@ -7,7 +7,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { landingPath } from "@/lib/landing";
 import { submitToIndexNow } from "@/lib/indexnow";
 import { getOrCreateOrderInvoice } from "@/lib/order-invoice";
-import { deliveries as defaultDeliveries, levels, services, tiers, type DeliveryId, type LevelId, type ServiceId, type TierId } from "@/lib/pricing";
+import {
+  DEFAULT_SERVICE_META,
+  deliveries as defaultDeliveries,
+  levels,
+  services,
+  tiers,
+  type DeliveryId,
+  type LevelId,
+  type ServiceId,
+  type TierId,
+} from "@/lib/pricing";
 import { LK_PRICING_TAG } from "@/lib/pricing-live";
 
 function slugify(s: string) {
@@ -208,6 +218,92 @@ export async function saveLkPrices(form: FormData): Promise<{ ok: boolean; error
   const validTiers = new Set<TierId>(tiers.map((t) => t.id));
   const validLevels = new Set<LevelId>(levels.map((l) => l.id));
   const validServices = new Set<ServiceId>(Object.keys(services) as ServiceId[]);
+
+  const tierIds = form.getAll("tier_id") as string[];
+  const tierRows: { id: TierId; name: string; description: string; sort: number }[] = [];
+  for (const [idx, id] of tierIds.entries()) {
+    const fallback = tiers.find((t) => t.id === id);
+    if (!fallback) {
+      return { ok: false, error: `Unknown tier: ${id}` };
+    }
+    const name = String(form.get(`tier_name:${id}`) ?? "").trim().slice(0, 80);
+    const description = String(form.get(`tier_desc:${id}`) ?? "").trim().slice(0, 400);
+    if (!name) {
+      return { ok: false, error: `Tier name is required for ${fallback.name}.` };
+    }
+    tierRows.push({
+      id: fallback.id,
+      name,
+      description: description || fallback.description,
+      sort: idx + 1,
+    });
+  }
+  if (tierRows.length > 0) {
+    const { error } = await db.from("lk_tier_options").upsert(tierRows, { onConflict: "id" });
+    if (error) {
+      return { ok: false, error: `Tier titles save failed: ${error.message}` };
+    }
+  }
+
+  const levelIds = form.getAll("level_id") as string[];
+  const levelRows: { id: LevelId; name: string; hint: string; eyebrow: string; pack_name: string; sort: number }[] = [];
+  for (const [idx, id] of levelIds.entries()) {
+    const fallback = levels.find((l) => l.id === id);
+    if (!fallback) {
+      return { ok: false, error: `Unknown career stage: ${id}` };
+    }
+    const name = String(form.get(`level_name:${id}`) ?? "").trim().slice(0, 100);
+    const hint = String(form.get(`level_hint:${id}`) ?? "").trim().slice(0, 160);
+    const eyebrow = String(form.get(`level_eyebrow:${id}`) ?? "").trim().slice(0, 80);
+    const pack_name = String(form.get(`level_pack:${id}`) ?? "").trim().slice(0, 100);
+    if (!name) {
+      return { ok: false, error: `Career stage title is required for ${fallback.name}.` };
+    }
+    levelRows.push({
+      id: fallback.id,
+      name,
+      hint: hint || fallback.hint,
+      eyebrow: eyebrow || fallback.eyebrow,
+      pack_name: pack_name || fallback.packName,
+      sort: idx + 1,
+    });
+  }
+  if (levelRows.length > 0) {
+    const { error } = await db.from("lk_level_options").upsert(levelRows, { onConflict: "id" });
+    if (error) {
+      return { ok: false, error: `Career stages save failed: ${error.message}` };
+    }
+  }
+
+  const serviceIds = form.getAll("service_id") as string[];
+  const serviceRows: { id: ServiceId; name: string; short_name: string; packages_label: string; blurb: string; sort: number }[] = [];
+  for (const [idx, id] of serviceIds.entries()) {
+    const fallback = DEFAULT_SERVICE_META[id as ServiceId];
+    if (!fallback) {
+      return { ok: false, error: `Unknown service: ${id}` };
+    }
+    const name = String(form.get(`service_name:${id}`) ?? "").trim().slice(0, 120);
+    const short_name = String(form.get(`service_short:${id}`) ?? "").trim().slice(0, 60);
+    const packages_label = String(form.get(`service_pkg_label:${id}`) ?? "").trim().slice(0, 120);
+    const blurb = String(form.get(`service_blurb:${id}`) ?? "").trim().slice(0, 320);
+    if (!name) {
+      return { ok: false, error: `Service title is required for ${fallback.name}.` };
+    }
+    serviceRows.push({
+      id: fallback.id,
+      name,
+      short_name: short_name || fallback.short,
+      packages_label: packages_label || name,
+      blurb: blurb || fallback.blurb,
+      sort: idx + 1,
+    });
+  }
+  if (serviceRows.length > 0) {
+    const { error } = await db.from("lk_service_options").upsert(serviceRows, { onConflict: "id" });
+    if (error) {
+      return { ok: false, error: `Service titles save failed: ${error.message}` };
+    }
+  }
 
   const priceRows: { tier_id: TierId; service_id: ServiceId; level_id: LevelId; price_lkr: number }[] = [];
   for (const [key, value] of form.entries()) {

@@ -3,9 +3,8 @@ import { redirect } from "next/navigation";
 import { IntakeForm, type OrderInfo } from "@/components/IntakeForm";
 import { PageHeader } from "@/components/PageHeader";
 import {
-  tiers,
+  getPackageDisplayName,
   type TierId,
-  levels,
   packages,
   quote,
   type DeliveryId,
@@ -67,21 +66,22 @@ export default async function IntakePage({
 
   const pricing = await getLivePricing();
   const tier: TierId = params.tier === "signature" ? "signature" : "essential";
-  const tierName = tiers.find((item) => item.id === tier)!.name;
+  const tierName = pricing.tiers.find((item) => item.id === tier)!.name;
   const pkg = packages.find((p) => p.id === params.package);
-  const level = levels.find((l) => l.id === (params.level as LevelId));
+  const level = pricing.levels.find((l) => l.id === (params.level as LevelId));
   const delivery = pricing.deliveries.find((d) => d.id === (params.delivery as DeliveryId));
+  const pkgDisplay = pkg ? (level ? getPackageDisplayName(pkg, level.id, pricing) : (pkg.includes.length === 1 ? pricing.serviceMeta[pkg.includes[0]]?.name ?? pkg.name : pkg.name)) : undefined;
 
-  const summary = pkg
-    ? [`${tierName} · ${pkg.name}`, level?.name, delivery?.window].filter(Boolean).join(" · ")
+  const summary = pkgDisplay
+    ? [`${tierName} · ${pkgDisplay}`, level?.name, delivery?.window].filter(Boolean).join(" · ")
     : undefined;
 
   const q = pkg && level && delivery ? quote(pkg, level.id, delivery.id, tier, pricing) : null;
 
-  const order: OrderInfo | undefined = pkg
+  const order: OrderInfo | undefined = pkg && pkgDisplay
     ? {
         package_id: `${tier}:${pkg.id}`,
-        package_name: `${tierName} · ${pkg.name}`,
+        package_name: `${tierName} · ${pkgDisplay}`,
         level_id: level?.id,
         level_name: level?.name,
         delivery_id: delivery?.id,

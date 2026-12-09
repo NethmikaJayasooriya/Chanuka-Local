@@ -1,8 +1,36 @@
 -- ============================================================
--- Dedicated Sri Lanka (.lk) LKR live pricing tables.
+-- Dedicated Sri Lanka (.lk) LKR live pricing & titles tables.
 -- Keeps shared .com tables (service_prices, delivery_options,
 -- bundle_discounts) completely isolated and untouched.
 -- ============================================================
+
+create table if not exists public.lk_tier_options (
+  id          text primary key,
+  name        text not null,
+  description text not null,
+  sort        integer not null default 0,
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists public.lk_level_options (
+  id         text primary key,
+  name       text not null,
+  hint       text not null,
+  eyebrow    text not null,
+  pack_name  text not null,
+  sort       integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.lk_service_options (
+  id             text primary key,
+  name           text not null,
+  short_name     text not null,
+  packages_label text not null,
+  blurb          text not null,
+  sort           integer not null default 0,
+  updated_at     timestamptz not null default now()
+);
 
 create table if not exists public.lk_service_prices (
   tier_id    text not null,
@@ -28,9 +56,24 @@ create table if not exists public.lk_bundle_discounts (
   updated_at    timestamptz not null default now()
 );
 
+alter table public.lk_tier_options     enable row level security;
+alter table public.lk_level_options    enable row level security;
+alter table public.lk_service_options  enable row level security;
 alter table public.lk_service_prices   enable row level security;
 alter table public.lk_delivery_options enable row level security;
 alter table public.lk_bundle_discounts enable row level security;
+
+drop policy if exists "lk tiers read" on public.lk_tier_options;
+create policy "lk tiers read" on public.lk_tier_options
+  for select using (true);
+
+drop policy if exists "lk levels read" on public.lk_level_options;
+create policy "lk levels read" on public.lk_level_options
+  for select using (true);
+
+drop policy if exists "lk services read" on public.lk_service_options;
+create policy "lk services read" on public.lk_service_options
+  for select using (true);
 
 drop policy if exists "lk prices read" on public.lk_service_prices;
 create policy "lk prices read" on public.lk_service_prices
@@ -43,6 +86,39 @@ create policy "lk delivery read" on public.lk_delivery_options
 drop policy if exists "lk bundles read" on public.lk_bundle_discounts;
 create policy "lk bundles read" on public.lk_bundle_discounts
   for select using (true);
+
+insert into public.lk_tier_options (id, name, description, sort) values
+  ('essential', 'Essential', 'Team-crafted under Chanuka’s supervision. Quality-checked by Chanuka.', 1),
+  ('signature', 'Signature', 'Personally crafted by Chanuka Jeewantha. Industry + country positioning and 30-day support.', 2)
+on conflict (id) do update
+  set name = excluded.name,
+      description = excluded.description,
+      sort = excluded.sort;
+
+insert into public.lk_level_options (id, name, hint, eyebrow, pack_name, sort) values
+  ('under-2', 'Student / Fresh Graduate', 'Students / Fresh Graduates · Less than 1 year', 'LESS THAN 1 YEAR', 'Starter Pack', 1),
+  ('3-to-9',  'Professional',             'Professionals · 1-9 years',                   '1–9 YEARS',         'Career Pack',  2),
+  ('over-10', 'Executive',                'Executives · More than 9 years',              'MORE THAN 9 YEARS', 'Executive Pack', 3)
+on conflict (id) do update
+  set name = excluded.name,
+      hint = excluded.hint,
+      eyebrow = excluded.eyebrow,
+      pack_name = excluded.pack_name,
+      sort = excluded.sort;
+
+insert into public.lk_service_options (id, name, short_name, packages_label, blurb, sort) values
+  ('cv',           'ATS CV Writing',               'ATS CV',         'Professional CV',               'Achievement-led CV writing with readable formatting and relevant language for your target role.', 1),
+  ('linkedin',     'LinkedIn Optimization',        'LinkedIn',       'LinkedIn Optimization',         'Complete profile makeover (headline, about, skills) for maximum search visibility.',               2),
+  ('cover-letter', 'Cover Letter Writing',         'Cover Letter',   'Cover Letter Writing',          'Role-specific, persuasive pitch letter highlighting your value proposition.',                     3),
+  ('foreign-cv',   'Foreign Job CV',               'Foreign Job CV', 'Foreign Job CV',                'Country-targeted CV for the Gulf/Middle East, UK, Australia, Canada, Europe and remote roles.',  4),
+  ('cv-review',    'CV Review',                    'CV Review',      'CV Review',                     'A focused assessment of your existing CV, with practical improvement recommendations.',           5),
+  ('consultation', '1-Hour Strategy Consultation', 'Consultation',   '1-Hour Strategy Consultation',  'Direct 1-on-1 career strategy & interview consultation session with Chanuka.',                    6)
+on conflict (id) do update
+  set name = excluded.name,
+      short_name = excluded.short_name,
+      packages_label = excluded.packages_label,
+      blurb = excluded.blurb,
+      sort = excluded.sort;
 
 -- Seed with current published Sri Lanka (.lk) Essential & Signature LKR prices
 insert into public.lk_service_prices (tier_id, service_id, level_id, price_lkr) values

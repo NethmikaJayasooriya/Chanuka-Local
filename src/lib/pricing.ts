@@ -162,14 +162,50 @@ export function getPackageIncludes(pkg: Package, level: LevelId): ServiceId[] {
   return pkg.includes;
 }
 
-export function getPackageDisplayName(pkg: Package, level: LevelId): string {
+export function getPackageDisplayName(
+  pkg: Package,
+  level: LevelId,
+  config: PricingConfig = DEFAULT_PRICING,
+): string {
   if (pkg.id === "complete") {
+    const levelPack = config.levels.find((l) => l.id === level)?.packName;
+    if (levelPack) return levelPack;
     if (level === "under-2") return "Starter Pack";
     if (level === "3-to-9") return "Career Pack";
     return "Executive Pack";
   }
+  if (pkg.id.startsWith("custom_") || pkg.id.startsWith("custom:")) {
+    return pkg.includes
+      .map((s) => config.serviceMeta[s]?.short || services[s]?.short || s)
+      .join(" + ");
+  }
+  if (pkg.includes.length === 1) {
+    return config.serviceMeta[pkg.includes[0]]?.name ?? pkg.name;
+  }
   return pkg.name;
 }
+
+export type TierOption = {
+  id: TierId;
+  name: string;
+  description: string;
+};
+
+export type LevelOption = {
+  id: LevelId;
+  name: string;
+  hint: string;
+  eyebrow: string;
+  packName: string;
+};
+
+export type ServiceOption = {
+  id: ServiceId;
+  name: string;
+  short: string;
+  packagesLabel: string;
+  blurb: string;
+};
 
 export type DeliveryOption = {
   id: DeliveryId;
@@ -180,12 +216,63 @@ export type DeliveryOption = {
 };
 
 export type PricingConfig = {
+  tiers: TierOption[];
+  levels: LevelOption[];
+  serviceMeta: Record<ServiceId, ServiceOption>;
   tierPrices: Record<TierId, Record<ServiceId, Record<LevelId, number>>>;
   deliveries: DeliveryOption[];
   bundleDiscount: Record<number, number>;
 };
 
+export const DEFAULT_SERVICE_META: Record<ServiceId, ServiceOption> = {
+  cv: {
+    id: "cv",
+    name: services.cv.name,
+    short: services.cv.short,
+    packagesLabel: "Professional CV",
+    blurb: packages.find((p) => p.id === "ats-cv")?.blurb ?? "",
+  },
+  linkedin: {
+    id: "linkedin",
+    name: services.linkedin.name,
+    short: services.linkedin.short,
+    packagesLabel: services.linkedin.name,
+    blurb: packages.find((p) => p.id === "linkedin")?.blurb ?? "",
+  },
+  "cover-letter": {
+    id: "cover-letter",
+    name: services["cover-letter"].name,
+    short: services["cover-letter"].short,
+    packagesLabel: services["cover-letter"].name,
+    blurb: packages.find((p) => p.id === "cover-letter")?.blurb ?? "",
+  },
+  "foreign-cv": {
+    id: "foreign-cv",
+    name: services["foreign-cv"].name,
+    short: services["foreign-cv"].short,
+    packagesLabel: services["foreign-cv"].name,
+    blurb: packages.find((p) => p.id === "foreign-cv")?.blurb ?? "",
+  },
+  "cv-review": {
+    id: "cv-review",
+    name: services["cv-review"].name,
+    short: services["cv-review"].short,
+    packagesLabel: services["cv-review"].name,
+    blurb: packages.find((p) => p.id === "cv-review")?.blurb ?? "",
+  },
+  consultation: {
+    id: "consultation",
+    name: services.consultation.name,
+    short: services.consultation.short,
+    packagesLabel: services.consultation.name,
+    blurb: packages.find((p) => p.id === "consultation")?.blurb ?? "",
+  },
+};
+
 export const DEFAULT_PRICING: PricingConfig = {
+  tiers: tiers.map((t) => ({ ...t })),
+  levels: levels.map((l) => ({ ...l })),
+  serviceMeta: DEFAULT_SERVICE_META,
   tierPrices: TIER_PRICES,
   deliveries,
   bundleDiscount: BUNDLE_DISCOUNT,
@@ -195,10 +282,10 @@ export function pricingSummary(
   service: ServiceId = "cv",
   config: PricingConfig = DEFAULT_PRICING,
 ): string {
-  return tiers
+  return config.tiers
     .map(
       (tier) =>
-        `${tier.name}: ${levels
+        `${tier.name}: ${config.levels
           .map((level) => `${level.hint} ${formatLKR(config.tierPrices[tier.id][service][level.id])}`)
           .join("; ")}`,
     )
@@ -226,7 +313,7 @@ export function quote(
   const incs = getPackageIncludes(pkg, level);
   const serviceBreakdown = incs.map((s) => ({
     serviceId: s,
-    name: services[s]?.name ?? s,
+    name: config.serviceMeta[s]?.name ?? services[s]?.name ?? s,
     price: config.tierPrices[tier][s][level],
   }));
   const listPrice = serviceBreakdown.reduce((sum, item) => sum + item.price, 0);
@@ -251,7 +338,10 @@ export function formatLKR(value: number): string {
   return `LKR ${value.toLocaleString("en-US")}`;
 }
 
-export function resolvePackage(packageId: unknown): Package | null {
+export function resolvePackage(
+  packageId: unknown,
+  config: PricingConfig = DEFAULT_PRICING,
+): Package | null {
   if (typeof packageId !== "string") return null;
   const standard = packages.find((item) => item.id === packageId);
   if (standard) return standard;
@@ -261,7 +351,9 @@ export function resolvePackage(packageId: unknown): Package | null {
     const validServices = rawIds.filter((id): id is ServiceId => id in services);
     if (validServices.length === 0) return null;
     const uniqueServices = Array.from(new Set(validServices));
-    const name = uniqueServices.map((s) => services[s]?.short || s).join(" + ");
+    const name = uniqueServices
+      .map((s) => config.serviceMeta[s]?.short || services[s]?.short || s)
+      .join(" + ");
     return {
       id: packageId,
       name,
@@ -280,14 +372,14 @@ export function resolveOrder(
   tierId: unknown,
   config: PricingConfig = DEFAULT_PRICING,
 ) {
-  const pkg = resolvePackage(packageId);
-  const level = levels.find((item) => item.id === levelId);
+  const pkg = resolvePackage(packageId, config);
+  const level = config.levels.find((item) => item.id === levelId);
   const delivery = config.deliveries.find((item) => item.id === deliveryId);
-  const tier = tiers.find((item) => item.id === tierId);
+  const tier = config.tiers.find((item) => item.id === tierId);
   if (!pkg || !level || !delivery || !tier) return null;
   return {
     package_id: `${tier.id}:${pkg.id}`,
-    package_name: `${tier.name} · ${getPackageDisplayName(pkg, level.id)}`,
+    package_name: `${tier.name} · ${getPackageDisplayName(pkg, level.id, config)}`,
     level_id: level.id,
     level_name: level.name,
     delivery_id: delivery.id,

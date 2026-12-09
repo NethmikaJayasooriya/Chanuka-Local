@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { OrderWizard } from "@/components/OrderWizard";
 import { PageHeader } from "@/components/PageHeader";
-import { levels, resolvePackage, type DeliveryId, type LevelId } from "@/lib/pricing";
+import { resolvePackage, type DeliveryId, type LevelId } from "@/lib/pricing";
 import { getLivePricing } from "@/lib/pricing-live";
 
 export const metadata: Metadata = {
@@ -28,10 +28,10 @@ export default async function OrderPage({
   // Did the visitor arrive with a package already chosen (from the home
   // configurator or a country CTA)? If so, the wizard skips the re-selection
   // step and opens on "Your details".
-  const pkgObj = resolvePackage(params.package);
+  const pkgObj = resolvePackage(params.package, pricing);
   const preconfigured = !!pkgObj;
   const initialPackage = pkgObj ? pkgObj.id : "cv-linkedin";
-  const initialLevel = levels.some((l) => l.id === params.level)
+  const initialLevel = pricing.levels.some((l) => l.id === params.level)
     ? (params.level as LevelId)
     : "3-to-9";
   const initialDelivery = pricing.deliveries.some((d) => d.id === params.delivery)

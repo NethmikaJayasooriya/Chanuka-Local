@@ -5,15 +5,12 @@ import Link from "next/link";
 import { TierSelector } from "./TierSelector";
 import {
   DEFAULT_PRICING,
-  tiers,
   type PricingConfig,
   type TierId,
-  levels,
   packages,
   quote,
   formatLKR,
   getPackageDisplayName,
-  services,
   type ServiceId,
   type Package,
   type DeliveryId,
@@ -92,7 +89,7 @@ export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingC
       if (matched) return matched;
     }
 
-    const shortNames = activeServices.map((s) => services[s]?.short || s);
+    const shortNames = activeServices.map((s) => pricing.serviceMeta[s]?.short || s);
     const fullName = shortNames.join(" + ");
     return {
       id: `custom_${activeServices.join("_")}`,
@@ -100,24 +97,24 @@ export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingC
       includes: activeServices,
       blurb: `Custom package: ${shortNames.join(", ")}`,
     };
-  }, [activeServices]);
+  }, [activeServices, pricing.serviceMeta]);
 
   const q = useMemo(() => quote(pkg, level, delivery, tier, pricing), [pkg, level, delivery, tier, pricing]);
 
-  const levelObj = levels.find((l) => l.id === level);
+  const levelObj = pricing.levels.find((l) => l.id === level);
   const deliveryOption = pricing.deliveries.find((d) => d.id === delivery);
-  const pkgDisplayName = getPackageDisplayName(pkg, level);
+  const pkgDisplayName = getPackageDisplayName(pkg, level, pricing);
 
   const step2Summary = useMemo(() => {
     if (activeServices.length === 1) {
-      return `${services[activeServices[0]]?.name || "1 service"} · ${formatLKR(q.total)}`;
+      return `${pricing.serviceMeta[activeServices[0]]?.name || "1 service"} · ${formatLKR(q.total)}`;
     }
     if (activeServices.length === 2) {
-      const names = activeServices.map((s) => services[s]?.short || s).join(" + ");
+      const names = activeServices.map((s) => pricing.serviceMeta[s]?.short || s).join(" + ");
       return `${names} · ${formatLKR(q.total)}`;
     }
     return `${activeServices.length} services selected · ${formatLKR(q.total)}`;
-  }, [activeServices, q.total]);
+  }, [activeServices, pricing.serviceMeta, q.total]);
 
   const completionDate = useMemo(() => {
     if (!mounted) {
@@ -230,7 +227,7 @@ export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingC
                 </div>
               </div>
 
-              <TierSelector value={tier} onChange={setTier} />
+              <TierSelector value={tier} onChange={setTier} tiers={pricing.tiers} />
               {/* Inset Steps Container */}
               <div className="rounded-2xl border border-line/80 bg-sand/20 p-2.5 sm:p-3.5 space-y-2.5">
                 {/* ------------------------------------------------------- */}
@@ -281,7 +278,7 @@ export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingC
 
                   {activeStep === 1 && (
                     <div className="border-t border-line/60 p-2.5 sm:p-3 bg-sand/10 space-y-2">
-                      {levels.map((l) => {
+                      {pricing.levels.map((l) => {
                         const isSelected = l.id === level;
                         return (
                           <button
@@ -413,7 +410,7 @@ export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingC
                                     }}
                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand hover:bg-brand-deep text-paper font-semibold text-[11.5px] transition-colors cursor-pointer shadow-xs"
                                   >
-                                    <span>Switch to {services[conflictAction.target]?.name || "selected CV"}</span>
+                                    <span>Switch to {pricing.serviceMeta[conflictAction.target]?.name || "selected CV"}</span>
                                     <span>→</span>
                                   </button>
                                   <button
@@ -444,7 +441,8 @@ export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingC
                         {availableSingles.map((p) => {
                           const sId = p.includes[0] as ServiceId;
                           const isSelected = activeServices.includes(sId);
-                          const name = services[sId]?.name || p.name;
+                          const name = pricing.serviceMeta[sId]?.name || p.name;
+                          const blurb = pricing.serviceMeta[sId]?.blurb || p.blurb;
                           const servicePrice = pricing.tierPrices[tier][sId][level];
 
                           const isConflicting =
@@ -500,7 +498,7 @@ export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingC
                                     )}
                                   </div>
                                   <span className="text-[10.5px] text-muted block leading-tight mt-0.5">
-                                    {p.blurb || "Single service"}
+                                    {blurb || "Single service"}
                                   </span>
                                 </div>
                               </div>
@@ -653,7 +651,7 @@ export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingC
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#b9862f] block">
-                    {tiers.find((item) => item.id === tier)?.name}
+                    {pricing.tiers.find((item) => item.id === tier)?.name}
                   </span>
                   <h4 className="display mt-1 text-2xl sm:text-3xl font-bold text-ink">
                     {pkgDisplayName}

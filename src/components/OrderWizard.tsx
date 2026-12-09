@@ -9,15 +9,12 @@ import { createClient } from "@/lib/supabase/client";
 import { GoogleButton } from "@/components/account/GoogleButton";
 import {
   DEFAULT_PRICING,
-  tiers,
   type PricingConfig,
   type TierId,
-  levels,
   packages,
   resolvePackage,
   getPackageDisplayName,
   quote,
-  services,
   formatLKR,
   usd,
   type Package,
@@ -203,7 +200,7 @@ export function OrderWizard({
       if (matched) return matched;
     }
 
-    const shortNames = activeServices.map((s) => services[s]?.short || s);
+    const shortNames = activeServices.map((s) => pricing.serviceMeta[s]?.short || s);
     const fullName = shortNames.join(" + ");
     return {
       id: `custom_${activeServices.join("_")}`,
@@ -211,7 +208,7 @@ export function OrderWizard({
       includes: activeServices,
       blurb: `Custom package: ${shortNames.join(", ")}`,
     };
-  }, [activeServices]);
+  }, [activeServices, pricing.serviceMeta]);
 
   const handleToggleService = (serviceId: ServiceId) => {
     if (selectedServices.includes(serviceId)) {
@@ -247,8 +244,8 @@ export function OrderWizard({
     setSelectedServices((prev) => [...prev, serviceId]);
   };
   const q = useMemo(() => quote(pkg, level, delivery, tier, pricing), [pkg, level, delivery, tier, pricing]);
-  const packageName = `${tiers.find((item) => item.id === tier)!.name} · ${getPackageDisplayName(pkg, level)}`;
-  const levelName = levels.find((l) => l.id === level)?.name ?? "";
+  const packageName = `${pricing.tiers.find((item) => item.id === tier)!.name} · ${getPackageDisplayName(pkg, level, pricing)}`;
+  const levelName = pricing.levels.find((l) => l.id === level)?.name ?? "";
   const deliveryOption = pricing.deliveries.find((d) => d.id === delivery);
 
   const set = (k: keyof Details) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -402,7 +399,7 @@ Notes: ${details.notes || "-"}`;
           {/* 1. Package */}
           {step === 0 && (
             <div className="space-y-6 sm:space-y-8">
-              <TierSelector value={tier} onChange={setTier} />
+              <TierSelector value={tier} onChange={setTier} tiers={pricing.tiers} />
 
               {/* Multi-select Services */}
               <div className="space-y-3">
@@ -444,7 +441,7 @@ Notes: ${details.notes || "-"}`;
                               }}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand hover:bg-brand-deep text-paper font-semibold text-[12px] transition-colors cursor-pointer shadow-xs"
                             >
-                              <span>Switch to {services[conflictAction.target]?.name || "selected CV"}</span>
+                              <span>Switch to {pricing.serviceMeta[conflictAction.target]?.name || "selected CV"}</span>
                               <span>→</span>
                             </button>
                             <button
@@ -474,7 +471,8 @@ Notes: ${details.notes || "-"}`;
                   {availableSingles.map((p) => {
                     const sId = p.includes[0] as ServiceId;
                     const isSelected = activeServices.includes(sId);
-                    const name = services[sId]?.name || p.name;
+                    const name = pricing.serviceMeta[sId]?.name || p.name;
+                    const blurb = pricing.serviceMeta[sId]?.blurb || p.blurb;
                     const servicePrice = pricing.tierPrices[tier][sId][level];
                     const isConflicting =
                       (!isSelected && sId === "foreign-cv" && activeServices.includes("cv")) ||
@@ -537,7 +535,7 @@ Notes: ${details.notes || "-"}`;
                             </span>
                           </div>
                           <p className="mt-2 text-[12px] leading-snug text-muted pl-7">
-                            {p.blurb}
+                            {blurb}
                           </p>
                         </div>
                       </button>
@@ -549,7 +547,7 @@ Notes: ${details.notes || "-"}`;
               <div>
                 <h2 className="text-[15px] font-semibold text-ink">Experience level</h2>
                 <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
-                  {levels.map((l) => (
+                  {pricing.levels.map((l) => (
                     <button
                       key={l.id}
                       type="button"

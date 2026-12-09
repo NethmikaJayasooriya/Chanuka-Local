@@ -1,6 +1,15 @@
 "use client";
-import { tiers, type TierId } from "@/lib/pricing";
-export function TierSelector({ value, onChange }: { value: TierId; onChange: (tier: TierId) => void }) {
+import { tiers as defaultTiers, type TierId, type TierOption } from "@/lib/pricing";
+
+export function TierSelector({
+  value,
+  onChange,
+  tiers = defaultTiers,
+}: {
+  value: TierId;
+  onChange: (tier: TierId) => void;
+  tiers?: TierOption[];
+}) {
   return <fieldset className="mb-5">
     <legend className="mb-2 text-sm font-semibold text-ink">Choose your service tier</legend>
     <div className="grid gap-2 sm:grid-cols-2">
