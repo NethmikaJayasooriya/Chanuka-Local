@@ -5,7 +5,7 @@
  * informational, top-of-funnel pages, kept deliberately separate from
  * the commercial service pages. Every article carries genuine, usable
  * guidance; a post that only restates a service page in prose does not
- * go up.
+ * go up......
  */
 
 export type ArticleSection = {
