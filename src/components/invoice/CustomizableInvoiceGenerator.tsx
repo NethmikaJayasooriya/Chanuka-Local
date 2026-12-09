@@ -11,6 +11,7 @@ import {
   DEFAULT_INVOICE_TEMPLATE,
   DEFAULT_SECTION_ORDER,
   computeInvoiceTotals,
+  formatInvoiceDate,
   formatInvoiceMoney,
   generateInvoiceNumber,
   getCurrencySymbol,
@@ -23,6 +24,7 @@ import {
   type InvoicePackagePreset,
 } from "@/lib/invoicePackages";
 import { InvoicePackageConfigurator } from "@/components/invoice/InvoicePackageConfigurator";
+import logoMark from "../../../public/logo-mark.png";
 
 interface OrderImportOption {
   id: string;
@@ -42,6 +44,17 @@ interface Props {
   isAdmin?: boolean;
 }
 
+function createEmptyItem(id = "1"): InvoiceItem {
+  return {
+    id,
+    description: "",
+    details: "",
+    quantity: 1,
+    unit_price: 0,
+    total: 0,
+  };
+}
+
 export function CustomizableInvoiceGenerator({
   initialInvoice,
   ordersForImport = [],
@@ -57,11 +70,13 @@ export function CustomizableInvoiceGenerator({
   const [viewMode, setViewMode] = useState<"edit" | "split" | "preview">("split");
 
   // Layout State (sections can be moved Up, Down, Left, Right, Center!)
-  const [sectionOrder, setSectionOrder] = useState<string[]>(
-    initialInvoice?.layout?.section_order && initialInvoice.layout.section_order.length > 0
-      ? initialInvoice.layout.section_order
-      : ["header", "bill_to", "items", "totals", "payment_and_notes", "footer"]
-  );
+  const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
+    const raw =
+      initialInvoice?.layout?.section_order && initialInvoice.layout.section_order.length > 0
+        ? initialInvoice.layout.section_order.filter((s) => s !== "payment_and_notes")
+        : ["header", "bill_to", "items", "totals", "footer"];
+    return raw.includes("footer") ? raw : [...raw, "footer"];
+  });
   const [headerLayout, setHeaderLayout] = useState<"sender_left" | "sender_right">(
     initialInvoice?.layout?.header_layout === "sender_right" ? "sender_right" : "sender_left"
   );
@@ -75,7 +90,6 @@ export function CustomizableInvoiceGenerator({
     bill_to: initialInvoice?.layout?.client_layout === "client_right" ? "right" : (initialInvoice?.layout?.client_layout === "centered" ? "center" : "left"),
     items: "left",
     totals: initialInvoice?.layout?.totals_align === "left" ? "left" : (initialInvoice?.layout?.totals_align === "center" ? "center" : "right"),
-    payment_and_notes: initialInvoice?.layout?.payment_layout === "payment_right" ? "right" : "left",
     footer: initialInvoice?.layout?.footer_align || "center",
     ...(initialInvoice?.layout?.section_alignments || {}),
   });
@@ -101,7 +115,6 @@ export function CustomizableInvoiceGenerator({
     bill_to: { marginTop: 16, marginBottom: 20, offsetX: 0 },
     items: { marginTop: 16, marginBottom: 20, offsetX: 0 },
     totals: { marginTop: 16, marginBottom: 24, offsetX: 0 },
-    payment_and_notes: { marginTop: 24, marginBottom: 24, offsetX: 0 },
     footer: { marginTop: 24, marginBottom: 0, offsetX: 0 },
     ...(initialInvoice?.layout?.section_spacing || {}),
   });
@@ -182,14 +195,13 @@ export function CustomizableInvoiceGenerator({
   };
 
   const handleResetLayout = () => {
-    setSectionOrder(["header", "bill_to", "items", "totals", "payment_and_notes", "footer"]);
+    setSectionOrder(["header", "bill_to", "items", "totals", "footer"]);
     setSpacers({});
     setSectionAlignments({
       header: "left",
       bill_to: "left",
       items: "left",
       totals: "right",
-      payment_and_notes: "left",
       footer: "center",
     });
     setSectionSpacing({
@@ -197,7 +209,6 @@ export function CustomizableInvoiceGenerator({
       bill_to: { marginTop: 16, marginBottom: 20, offsetX: 0 },
       items: { marginTop: 16, marginBottom: 20, offsetX: 0 },
       totals: { marginTop: 16, marginBottom: 24, offsetX: 0 },
-      payment_and_notes: { marginTop: 24, marginBottom: 24, offsetX: 0 },
       footer: { marginTop: 24, marginBottom: 0, offsetX: 0 },
     });
     setActiveSpacingMenu(null);
@@ -291,6 +302,12 @@ export function CustomizableInvoiceGenerator({
     if (c) {
       setCurrency(c.currency);
       setSite(c.site);
+    }
+    if (/^info@chanukajeewantha\.(com|lk)$/i.test(fromEmail.trim())) {
+      setFromEmail(countryKey === "lk" ? "info@chanukajeewantha.lk" : "info@chanukajeewantha.com");
+    }
+    if (/^(https?:\/\/)?chanukajeewantha\.(com|lk)\/?$/i.test(fromWebsite.trim())) {
+      setFromWebsite(countryKey === "lk" ? "chanukajeewantha.lk" : "chanukajeewantha.com");
     }
     setSelectedPackageId("");
   };
@@ -425,76 +442,37 @@ export function CustomizableInvoiceGenerator({
     initialInvoice?.from_email || DEFAULT_INVOICE_TEMPLATE.from_email
   );
   const [fromPhone, setFromPhone] = useState(
-    initialInvoice?.from_phone || "+94 77 123 4567"
+    initialInvoice?.from_phone || DEFAULT_INVOICE_TEMPLATE.from_phone
   );
   const [fromAddress, setFromAddress] = useState(
     initialInvoice?.from_address || "Colombo, Sri Lanka"
   );
   const [fromWebsite, setFromWebsite] = useState(
-    initialInvoice?.from_website || "chanukajeewantha.com"
+    initialInvoice?.from_website || "chanukajeewantha.lk"
   );
 
   // Client Info
-  const [toName, setToName] = useState(initialInvoice?.to_name || "Alexander Wright");
-  const [toCompany, setToCompany] = useState(initialInvoice?.to_company || "AeroTech Solutions UK");
-  const [toEmail, setToEmail] = useState(initialInvoice?.to_email || "a.wright@aerotech.co.uk");
-  const [toAddress, setToAddress] = useState(initialInvoice?.to_address || "London, United Kingdom");
+  const [toName, setToName] = useState(initialInvoice?.to_name || "");
+  const [toCompany, setToCompany] = useState(initialInvoice?.to_company || "");
+  const [toEmail, setToEmail] = useState(initialInvoice?.to_email || "");
+  const [toAddress, setToAddress] = useState(initialInvoice?.to_address || "");
 
   // Line Items
   const [items, setItems] = useState<InvoiceItem[]>(
     initialInvoice?.items && initialInvoice.items.length > 0
       ? initialInvoice.items
-      : [
-          {
-            id: "1",
-            description: "Executive CV & Career Narrative",
-            quantity: 1,
-            unit_price: 249,
-            total: 249,
-          },
-          {
-            id: "2",
-            description: "Targeted Cover Letter & Strategy Brief",
-            quantity: 1,
-            unit_price: 69,
-            total: 69,
-          },
-          {
-            id: "3",
-            description: "LinkedIn Executive Profile SEO Polish",
-            quantity: 1,
-            unit_price: 99,
-            total: 99,
-          },
-        ]
+      : [createEmptyItem()]
   );
 
   // Financials
   const [discountType, setDiscountType] = useState<"percentage" | "fixed" | "none">(
-    initialInvoice?.discount_type || "percentage"
+    initialInvoice?.discount_type || "none"
   );
   const [discountValue, setDiscountValue] = useState<number>(
-    initialInvoice?.discount_value !== undefined ? initialInvoice.discount_value : 10
+    initialInvoice?.discount_value !== undefined ? initialInvoice.discount_value : 0
   );
   const [taxRate, setTaxRate] = useState<number>(initialInvoice?.tax_rate || 0);
   const [amountPaid, setAmountPaid] = useState<number>(initialInvoice?.amount_paid || 0);
-
-  // Bank & Notes
-  const [bankName, setBankName] = useState(
-    initialInvoice?.payment_methods?.bank_name || "Commercial Bank of Ceylon"
-  );
-  const [accountName, setAccountName] = useState(
-    initialInvoice?.payment_methods?.account_name || "Chanuka Jeewantha"
-  );
-  const [accountNumber, setAccountNumber] = useState(
-    initialInvoice?.payment_methods?.account_number || "8001234567"
-  );
-  const [swiftCode, setSwiftCode] = useState(
-    initialInvoice?.payment_methods?.swift_code || "CCEYLKX"
-  );
-  const [notes, setNotes] = useState(
-    initialInvoice?.notes || "Payment is due within 7 days. Thank you for your business!"
-  );
 
   // Calculations
   const { subtotal, discountAmount, taxAmount, total } = computeInvoiceTotals(
@@ -538,16 +516,7 @@ export function CustomizableInvoiceGenerator({
   };
 
   const handleAddItem = () => {
-    setItems((prev) => [
-      ...prev,
-      {
-        id: `item-${Date.now()}`,
-        description: "Professional Career Service",
-        quantity: 1,
-        unit_price: 50,
-        total: 50,
-      },
-    ]);
+    setItems((prev) => [...prev, createEmptyItem(`item-${Date.now()}`)]);
   };
 
   const handleMoveItem = (index: number, direction: -1 | 1) => {
@@ -562,9 +531,17 @@ export function CustomizableInvoiceGenerator({
   };
 
   const handleRemoveItem = (index: number) => {
-    if (items.length <= 1) return;
+    if (items.length <= 1) {
+      setItems([createEmptyItem()]);
+      return;
+    }
     setItems((prev) => prev.filter((_, i) => i !== index));
   };
+
+  const activeItems = useMemo(
+    () => items.filter((it) => it.description.trim() !== "" || Number(it.unit_price) > 0),
+    [items]
+  );
 
   // Actions
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
@@ -600,7 +577,7 @@ export function CustomizableInvoiceGenerator({
           to_company: toCompany,
           to_email: toEmail,
           to_address: toAddress,
-          items,
+          items: activeItems,
           subtotal,
           discount_type: discountType,
           discount_value: discountValue,
@@ -608,19 +585,13 @@ export function CustomizableInvoiceGenerator({
           tax_rate: taxRate,
           tax_amount: taxAmount,
           total,
-          notes,
-          payment_methods: {
-            bank_name: bankName,
-            account_name: accountName,
-            account_number: accountNumber,
-            swift_code: swiftCode,
-          },
+          notes: initialInvoice?.notes || "",
+          payment_methods: initialInvoice?.payment_methods || {},
           layout: {
             section_order: sectionOrder,
             header_layout: sectionAlignments.header === "right" ? "sender_right" : "sender_left",
             client_layout: sectionAlignments.bill_to === "right" ? "client_right" : (sectionAlignments.bill_to === "center" ? "centered" : "client_left"),
             totals_align: sectionAlignments.totals === "left" ? "left" : "right",
-            payment_layout: sectionAlignments.payment_and_notes === "right" ? "payment_right" : "payment_left",
             footer_align: sectionAlignments.footer || "center",
             section_alignments: sectionAlignments,
             section_spacing: sectionSpacing,
@@ -658,7 +629,6 @@ export function CustomizableInvoiceGenerator({
           header_layout: sectionAlignments.header === "right" ? "sender_right" : "sender_left",
           client_layout: sectionAlignments.bill_to === "right" ? "client_right" : (sectionAlignments.bill_to === "center" ? "centered" : "client_left"),
           totals_align: sectionAlignments.totals === "left" ? "left" : "right",
-          payment_layout: sectionAlignments.payment_and_notes === "right" ? "payment_right" : "payment_left",
           footer_align: sectionAlignments.footer || "center",
           section_alignments: sectionAlignments,
           section_spacing: sectionSpacing,
@@ -680,7 +650,7 @@ export function CustomizableInvoiceGenerator({
         to_company: toCompany,
         to_email: toEmail,
         to_address: toAddress,
-        items,
+        items: activeItems,
         subtotal,
         discount_type: discountType,
         discount_value: discountValue,
@@ -688,13 +658,8 @@ export function CustomizableInvoiceGenerator({
         tax_rate: taxRate,
         tax_amount: taxAmount,
         total,
-        notes,
-        payment_methods: {
-          bank_name: bankName,
-          account_name: accountName,
-          account_number: accountNumber,
-          swift_code: swiftCode,
-        },
+        notes: initialInvoice?.notes || "",
+        payment_methods: initialInvoice?.payment_methods || {},
       };
 
       const res = await saveInvoice(payload);
@@ -737,16 +702,30 @@ export function CustomizableInvoiceGenerator({
             : "text-left"
         }`}
       >
-        <input
-          type="text"
-          value={fromName}
-          onChange={(e) => setFromName(e.target.value)}
-          placeholder="Your Name"
-          className={`text-[22px] sm:text-[25px] font-black tracking-tight focus:outline-none focus:bg-slate-100 rounded px-1 -mx-1 block w-full ${
-            align === "center" ? "text-center" : align === "right" ? "sm:text-right text-left" : "text-left"
+        <div
+          className={`flex items-center gap-2.5 ${
+            align === "center" ? "justify-center" : align === "right" ? "sm:justify-end" : ""
           }`}
-          style={{ color: themeColor }}
-        />
+        >
+          <img
+            src={logoMark.src}
+            alt=""
+            width={logoMark.width}
+            height={logoMark.height}
+            style={{ height: "20px", width: "auto" }}
+            className="shrink-0"
+          />
+          <input
+            type="text"
+            value={fromName}
+            onChange={(e) => setFromName(e.target.value)}
+            placeholder="Your Name"
+            className={`text-[22px] sm:text-[25px] font-black tracking-tight focus:outline-none focus:bg-slate-100 rounded px-1 -mx-1 block w-full ${
+              align === "center" ? "text-center" : align === "right" ? "sm:text-right text-left" : "text-left"
+            }`}
+            style={{ color: themeColor }}
+          />
+        </div>
         <input
           type="text"
           value={fromTitle}
@@ -1012,12 +991,12 @@ export function CustomizableInvoiceGenerator({
       <div className="overflow-x-auto w-full">
         <table className="w-full text-left text-[13.5px]">
         <thead>
-          <tr className="border-b-2 border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
             <th className="py-2.5 pr-2 w-8 print:hidden"></th>
-            <th className="py-2.5">Description</th>
+            <th className="py-2.5 pl-2">Description</th>
             <th className="py-2.5 px-3 text-center w-16">Qty</th>
             <th className="py-2.5 px-3 text-right w-28">Rate ({currencySymbol.trim()})</th>
-            <th className="py-2.5 pl-3 text-right w-32">Amount</th>
+            <th className="py-2.5 pl-3 pr-2 text-right w-32">Amount</th>
             <th className="py-2.5 pl-2 w-8 print:hidden"></th>
           </tr>
         </thead>
@@ -1045,14 +1024,21 @@ export function CustomizableInvoiceGenerator({
                   </button>
                 </div>
               </td>
-              <td className="py-3 align-top">
+              <td className="py-3.5 pl-2 align-top">
                 <div className="flex flex-col gap-1">
                   <input
                     type="text"
                     value={item.description}
                     onChange={(e) => handleItemChange(idx, "description", e.target.value)}
                     placeholder="Service description"
-                    className="w-full font-medium text-slate-800 focus:outline-none focus:bg-slate-100 rounded px-1 -mx-1"
+                    className="w-full font-semibold text-slate-800 focus:outline-none focus:bg-slate-100 rounded px-1 -mx-1"
+                  />
+                  <input
+                    type="text"
+                    value={item.details || ""}
+                    onChange={(e) => handleItemChange(idx, "details", e.target.value)}
+                    placeholder="Add package tier, target role, or turnaround note (optional)"
+                    className="w-full text-[11.5px] text-slate-500 focus:outline-none focus:bg-slate-100 rounded px-1 -mx-1"
                   />
                   {/* Quick Preset Selector for this item */}
                   <div className="flex items-center gap-1.5 print:hidden">
@@ -1085,7 +1071,7 @@ export function CustomizableInvoiceGenerator({
                   </div>
                 </div>
               </td>
-              <td className="py-3 px-3 align-top text-center">
+              <td className="py-3.5 px-3 align-top text-center tabular-nums">
                 <input
                   type="number"
                   min="1"
@@ -1096,7 +1082,7 @@ export function CustomizableInvoiceGenerator({
                   className="w-12 text-center text-slate-700 focus:outline-none focus:bg-slate-100 rounded px-1"
                 />
               </td>
-              <td className="py-3 px-3 align-top text-right font-mono">
+              <td className="py-3.5 px-3 align-top text-right font-sans tabular-nums">
                 <input
                   type="number"
                   min="0"
@@ -1105,10 +1091,10 @@ export function CustomizableInvoiceGenerator({
                   onChange={(e) =>
                     handleItemChange(idx, "unit_price", parseFloat(e.target.value) || 0)
                   }
-                  className="w-20 text-right text-slate-700 focus:outline-none focus:bg-slate-100 rounded px-1"
+                  className="w-24 text-right text-slate-700 focus:outline-none focus:bg-slate-100 rounded px-1"
                 />
               </td>
-              <td className="py-3 pl-3 align-top text-right font-bold text-slate-900 font-mono">
+              <td className="py-3.5 pl-3 pr-2 align-top text-right font-bold text-slate-900 font-sans tabular-nums">
                 {currencySymbol}
                 {Number(item.total).toLocaleString("en-US", { minimumFractionDigits: 2 })}
               </td>
@@ -1156,7 +1142,7 @@ export function CustomizableInvoiceGenerator({
         <div className="w-64 space-y-2 text-[13.5px] border-t border-slate-200 pt-3">
           <div className="flex justify-between text-slate-600">
             <span>Subtotal</span>
-            <span className="font-semibold text-slate-800 font-mono">
+            <span className="font-semibold text-slate-800 font-sans tabular-nums">
               {formatInvoiceMoney(subtotal, currency)}
             </span>
           </div>
@@ -1185,7 +1171,7 @@ export function CustomizableInvoiceGenerator({
               )}
             </div>
             {discountAmount > 0 && (
-              <span className="font-semibold text-emerald-700 font-mono">
+              <span className="font-semibold text-emerald-700 font-sans tabular-nums">
                 -{formatInvoiceMoney(discountAmount, currency)}
               </span>
             )}
@@ -1194,7 +1180,7 @@ export function CustomizableInvoiceGenerator({
           {/* Total */}
           <div className="border-t-2 border-slate-300 pt-2 flex justify-between items-baseline">
             <span className="text-[15px] font-bold text-slate-900 uppercase">Total Due</span>
-            <span className="text-[20px] font-black font-mono" style={{ color: themeColor }}>
+            <span className="text-[20px] font-black font-sans tabular-nums" style={{ color: themeColor }}>
               {formatInvoiceMoney(total, currency)}
             </span>
           </div>
@@ -1203,112 +1189,34 @@ export function CustomizableInvoiceGenerator({
     );
   };
 
-  // 5. Payment Details & Notes (Clear, clean layout without background box)
-  const renderPaymentAndNotes = () => {
-    const align = sectionAlignments.payment_and_notes || "left";
-
-    const paymentBlock = (
-      <div key="pay" className={align === "right" ? "sm:text-right text-left" : "text-left"}>
-        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-3">
-          Payment Details
-        </span>
-        <div className="space-y-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-[13px]">
-            <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Bank Name:</span>
-            <input
-              type="text"
-              value={bankName}
-              onChange={(e) => setBankName(e.target.value)}
-              placeholder="e.g. Commercial Bank of Ceylon"
-              className="flex-1 font-bold text-slate-900 bg-transparent border-b border-slate-200 focus:border-slate-700 focus:outline-none px-1 py-1 text-[13px]"
-            />
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-[13px]">
-            <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Account Name:</span>
-            <input
-              type="text"
-              value={accountName}
-              onChange={(e) => setAccountName(e.target.value)}
-              placeholder="e.g. Chanuka Jeewantha"
-              className="flex-1 font-semibold text-slate-900 bg-transparent border-b border-slate-200 focus:border-slate-700 focus:outline-none px-1 py-1 text-[13px]"
-            />
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-[13px]">
-            <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Account No:</span>
-            <input
-              type="text"
-              value={accountNumber}
-              onChange={(e) => setAccountNumber(e.target.value)}
-              placeholder="e.g. 8001234567"
-              className="flex-1 font-extrabold font-mono text-[14.5px] text-slate-950 bg-transparent border-b border-slate-200 focus:border-slate-700 focus:outline-none px-1 py-1 tracking-wider"
-            />
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-[13px]">
-            <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">SWIFT / BIC:</span>
-            <input
-              type="text"
-              value={swiftCode}
-              onChange={(e) => setSwiftCode(e.target.value)}
-              placeholder="e.g. CCEYLKX"
-              className="flex-1 font-bold font-mono text-[13px] text-slate-900 bg-transparent border-b border-slate-200 focus:border-slate-700 focus:outline-none px-1 py-1 tracking-wider"
-            />
-          </div>
-        </div>
-      </div>
-    );
-
-    const notesBlock = (
-      <div key="notes" className={align === "right" ? "sm:text-right text-left" : "text-left"}>
-        <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500 block mb-3">
-          Notes & Terms
-        </span>
-        <textarea
-          rows={4}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Payment terms, bank wire instructions, or client notes..."
-          className="w-full text-slate-700 bg-transparent border border-slate-200 focus:border-slate-700 focus:outline-none rounded-lg p-2.5 text-[13px] resize-y leading-relaxed"
+  // 5. Dark blue footer band (40px) with centered logo
+  const renderFooter = (bleedClass = "-mx-8 sm:-mx-12 rounded-b-2xl px-8 sm:px-12 print:mx-0 print:rounded-none") => (
+    <div>
+      <p className="pb-3 text-center text-[11.5px] text-slate-400">
+        Thank you for choosing {fromName || "Chanuka Jeewantha"}
+        {fromPhone ? ` · Inquiries: ${fromPhone}` : ""}
+      </p>
+      <div
+        style={{ height: "40px" }}
+        className={`flex h-[40px] items-center justify-center bg-[#17355c] ${bleedClass}`}
+      >
+        <img
+          src={logoMark.src}
+          alt="Chanuka Jeewantha"
+          width={logoMark.width}
+          height={logoMark.height}
+          style={{ height: "20px", width: "auto", filter: "brightness(0) invert(1)" }}
+          className="h-5 w-auto shrink-0"
         />
       </div>
-    );
-
-    return (
-      <div
-        className={`my-8 border-t border-slate-200 pt-6 text-[12.5px] ${
-          align === "center"
-            ? "max-w-md mx-auto space-y-6"
-            : "grid grid-cols-1 sm:grid-cols-2 gap-8"
-        }`}
-      >
-        {align === "right" ? [notesBlock, paymentBlock] : [paymentBlock, notesBlock]}
-      </div>
-    );
-  };
-
-  // 6. Simple Footer
-  const renderFooter = () => {
-    const align = sectionAlignments.footer || "center";
-    return (
-      <div
-        className={`mt-8 border-t border-slate-100 pt-4 text-[11.5px] text-slate-400 ${
-          align === "left"
-            ? "text-left"
-            : align === "right"
-            ? "text-right"
-            : "text-center"
-        }`}
-      >
-        {fromName} · {fromTitle} · {fromWebsite}
-      </div>
-    );
-  };
+    </div>
+  );
 
   const sectionMap: Record<string, { label: string; render: () => React.ReactNode }> = {
     header: { label: "Header", render: renderHeader },
     bill_to: { label: "Billed To", render: renderBillTo },
     items: { label: "Items Table", render: renderItems },
     totals: { label: "Totals", render: renderTotals },
-    payment_and_notes: { label: "Payment & Notes", render: renderPaymentAndNotes },
     footer: { label: "Footer", render: renderFooter },
   };
 
@@ -1324,8 +1232,8 @@ export function CustomizableInvoiceGenerator({
         }}
         className={
           isExport
-            ? "bg-white text-slate-900 p-10 w-[794px] min-w-[794px] box-border"
-            : `bg-white text-slate-900 p-10 w-[794px] min-w-[794px] min-h-[1123px] box-border print:border-none print:shadow-none print:rounded-none print:p-0 ${
+            ? "flex flex-col bg-white text-slate-900 border-t-4 border-t-[#17355c] pt-10 px-10 pb-0 w-[794px] min-w-[794px] min-h-[1122px] box-border"
+            : `flex flex-col bg-white text-slate-900 border-t-4 border-t-[#17355c] pt-10 px-10 pb-0 w-[794px] min-w-[794px] min-h-[1122px] box-border print:border-none print:shadow-none print:rounded-none print:p-0 print:min-h-[297mm] ${
                 isSticky ? "sticky top-6" : ""
               }`
         }
@@ -1376,12 +1284,26 @@ export function CustomizableInvoiceGenerator({
                     : "text-left"
                 }`}
               >
-                <h1
-                  className="text-[22px] sm:text-[25px] font-black tracking-tight leading-tight"
-                  style={{ color: themeColor }}
+                <div
+                  className={`flex items-center gap-2.5 ${
+                    align === "center" ? "justify-center" : align === "right" ? "sm:justify-end" : ""
+                  }`}
                 >
-                  {fromName || "Chanuka Jeewantha"}
-                </h1>
+                  <img
+                    src={logoMark.src}
+                    alt=""
+                    width={logoMark.width}
+                    height={logoMark.height}
+                    style={{ height: "20px", width: "auto" }}
+                    className="shrink-0"
+                  />
+                  <h1
+                    className="text-[22px] sm:text-[25px] font-black tracking-tight leading-tight"
+                    style={{ color: themeColor }}
+                  >
+                    {fromName || "Chanuka Jeewantha"}
+                  </h1>
+                </div>
                 {fromTitle && (
                   <p className="text-[13px] font-medium text-slate-500 mt-0.5">
                     {fromTitle}
@@ -1419,12 +1341,12 @@ export function CustomizableInvoiceGenerator({
                   </p>
                   <p>
                     <span className="text-slate-400">Date:</span>{" "}
-                    <span className="text-slate-700">{issueDate}</span>
+                    <span className="text-slate-700 tabular-nums">{formatInvoiceDate(issueDate)}</span>
                   </p>
                   {dueDate && (
                     <p>
                       <span className="text-slate-400">Due Date:</span>{" "}
-                      <span className="text-slate-900 font-semibold">{dueDate}</span>
+                      <span className="text-slate-900 font-semibold tabular-nums">{formatInvoiceDate(dueDate)}</span>
                     </p>
                   )}
                   <div className="pt-1">
@@ -1432,10 +1354,18 @@ export function CustomizableInvoiceGenerator({
                       className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                         status === "paid"
                           ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          : status === "overdue"
+                          ? "bg-rose-50 text-rose-800 border-rose-200"
                           : "bg-slate-100 text-slate-700 border-slate-200"
                       }`}
                     >
-                      {status === "paid" ? "✓ Paid" : "Payment Due"}
+                      {status === "paid"
+                        ? "✓ Paid"
+                        : status === "overdue"
+                        ? "Overdue"
+                        : status === "draft"
+                        ? "Draft"
+                        : "Payment Due"}
                     </span>
                   </div>
                 </div>
@@ -1467,7 +1397,11 @@ export function CustomizableInvoiceGenerator({
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
                   Billed To
                 </span>
-                <p className="text-[17px] font-bold text-slate-900">{toName || "Client"}</p>
+                {toName ? (
+                  <p className="text-[17px] font-bold text-slate-900">{toName}</p>
+                ) : !isExport ? (
+                  <p className="text-[15px] italic text-slate-300">Client Name</p>
+                ) : null}
                 {toCompany && <p className="text-[13px] font-medium text-slate-600">{toCompany}</p>}
                 {toEmail && <p className="text-[12.5px] text-slate-500 mt-0.5">{toEmail}</p>}
                 {toAddress && <p className="text-[12.5px] text-slate-500">{toAddress}</p>}
@@ -1478,28 +1412,41 @@ export function CustomizableInvoiceGenerator({
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      <th className="py-2.5 pr-3">Description</th>
+                    <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th className="py-2.5 pl-2.5 pr-3">Description</th>
                       <th className="py-2.5 px-3 text-center">Qty</th>
                       <th className="py-2.5 px-3 text-right">Rate</th>
-                      <th className="py-2.5 pl-3 text-right">Amount</th>
+                      <th className="py-2.5 pl-3 pr-2.5 text-right">Amount</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {items.map((it) => (
-                      <tr key={it.id}>
-                        <td className="py-3 pr-3 font-medium text-slate-800">{it.description}</td>
-                        <td className="py-3 px-3 text-center text-slate-600 font-mono">{it.quantity}</td>
-                        <td className="py-3 px-3 text-right font-mono text-slate-600">
-                          {currencySymbol}
-                          {Number(it.unit_price).toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="py-3 pl-3 text-right font-bold text-slate-900 font-mono">
-                          {currencySymbol}
-                          {Number(it.total).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                    {activeItems.length > 0 ? (
+                      activeItems.map((it) => (
+                        <tr key={it.id}>
+                          <td className="py-3.5 pl-2.5 pr-3 align-top">
+                            <span className="font-semibold text-slate-800 block">{it.description}</span>
+                            {it.details && (
+                              <span className="mt-0.5 block text-[11.5px] text-slate-500">{it.details}</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-3 align-top text-center text-slate-600 font-sans tabular-nums">{it.quantity}</td>
+                          <td className="py-3.5 px-3 align-top text-right font-sans tabular-nums text-slate-600">
+                            {currencySymbol}
+                            {Number(it.unit_price).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-3.5 pl-3 pr-2.5 align-top text-right font-bold text-slate-900 font-sans tabular-nums">
+                            {currencySymbol}
+                            {Number(it.total).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                      ))
+                    ) : !isExport ? (
+                      <tr>
+                        <td colSpan={4} className="py-6 px-2.5 text-center text-[12.5px] italic text-slate-300">
+                          No line items added yet — pick a package or enter a service on the left
                         </td>
                       </tr>
-                    ))}
+                    ) : null}
                   </tbody>
                 </table>
               </div>
@@ -1518,14 +1465,14 @@ export function CustomizableInvoiceGenerator({
                 <div className="w-64 space-y-2 text-[13.5px] border-t border-slate-200 pt-3">
                   <div className="flex justify-between text-slate-600">
                     <span>Subtotal</span>
-                    <span className="font-semibold text-slate-800 font-mono">
+                    <span className="font-semibold text-slate-800 font-sans tabular-nums">
                       {formatInvoiceMoney(subtotal, currency)}
                     </span>
                   </div>
                   {discountAmount > 0 && (
                     <div className="flex justify-between text-emerald-700 text-[12.5px]">
                       <span>Discount {discountType === "percentage" ? `(${discountValue}%)` : ""}</span>
-                      <span className="font-semibold font-mono">
+                      <span className="font-semibold font-sans tabular-nums">
                         -{formatInvoiceMoney(discountAmount, currency)}
                       </span>
                     </div>
@@ -1533,103 +1480,32 @@ export function CustomizableInvoiceGenerator({
                   {taxAmount > 0 && (
                     <div className="flex justify-between text-slate-600 text-[12.5px]">
                       <span>Tax ({taxRate}%)</span>
-                      <span className="font-semibold font-mono">
+                      <span className="font-semibold font-sans tabular-nums">
                         +{formatInvoiceMoney(taxAmount, currency)}
                       </span>
                     </div>
                   )}
                   <div className="border-t-2 border-slate-300 pt-2 flex justify-between items-baseline">
                     <span className="text-[15px] font-bold text-slate-900 uppercase">Total Due</span>
-                    <span className="text-[20px] font-black font-mono" style={{ color: themeColor }}>
+                    <span className="text-[20px] font-black font-sans tabular-nums" style={{ color: themeColor }}>
                       {formatInvoiceMoney(total, currency)}
                     </span>
                   </div>
                 </div>
               </div>
             );
-          } else if (sectionId === "payment_and_notes") {
-            const payBlock = (
-              <div key="p" className={align === "right" ? "sm:text-right text-left" : "text-left"}>
-                <span className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500 block mb-3">
-                  Payment Details
-                </span>
-                <div className="space-y-2 text-[13.5px]">
-                  {bankName && (
-                    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                      <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Bank:</span>
-                      <span className="font-bold text-slate-900">{bankName}</span>
-                    </div>
-                  )}
-                  {accountName && (
-                    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                      <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Account Name:</span>
-                      <span className="font-semibold text-slate-900">{accountName}</span>
-                    </div>
-                  )}
-                  {accountNumber && (
-                    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                      <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Account No:</span>
-                      <span className="font-extrabold font-mono text-[15px] tracking-wider text-slate-950">
-                        {accountNumber}
-                      </span>
-                    </div>
-                  )}
-                  {swiftCode && (
-                    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                      <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">SWIFT / BIC:</span>
-                      <span className="font-bold font-mono tracking-wider text-slate-900">
-                        {swiftCode}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-
-            const noteBlock = notes ? (
-              <div key="n" className={align === "right" ? "sm:text-right text-left" : "text-left"}>
-                <span className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500 block mb-3">
-                  Notes
-                </span>
-                <p className="text-slate-700 text-[13px] leading-relaxed whitespace-pre-line">
-                  {notes}
-                </p>
-              </div>
-            ) : null;
-
-            content = (
-              <div
-                className={`border-t border-slate-200 pt-6 text-[12.5px] ${
-                  align === "center"
-                    ? "max-w-md mx-auto space-y-6"
-                    : "grid grid-cols-1 sm:grid-cols-2 gap-8"
-                }`}
-              >
-                {align === "right" ? [noteBlock, payBlock] : [payBlock, noteBlock]}
-              </div>
-            );
           } else if (sectionId === "footer") {
-            content = (
-              <div
-                className={`border-t border-slate-100 pt-4 text-[11.5px] text-slate-400 ${
-                  align === "left"
-                    ? "text-left"
-                    : align === "right"
-                    ? "text-right"
-                    : "text-center"
-                }`}
-              >
-                {fromName} · {fromTitle} · {fromWebsite}
-              </div>
-            );
+            content = renderFooter("-mx-10 px-10 print:mx-0 print:px-6");
           }
 
+          const isFooter = sectionId === "footer";
           return (
             <div
               key={sectionId}
               style={{
-                marginTop: `${spacing.marginTop ?? 16}px`,
-                marginBottom: `${spacing.marginBottom ?? 20}px`,
+                marginTop: isFooter ? "auto" : `${spacing.marginTop ?? 16}px`,
+                paddingTop: isFooter ? `${spacing.marginTop ?? 16}px` : undefined,
+                marginBottom: isFooter ? "0px" : `${spacing.marginBottom ?? 20}px`,
                 transform: spacing.offsetX ? `translateX(${spacing.offsetX}px)` : undefined,
                 transition: "transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), margin 0.25s ease",
               }}
@@ -1647,7 +1523,7 @@ export function CustomizableInvoiceGenerator({
     return (
       <div
         id="invoice-paper"
-        className="bg-white text-slate-900 rounded-2xl shadow-sm p-8 sm:p-12 border border-slate-200/90 print:border-none print:shadow-none print:rounded-none print:p-0"
+        className="flex flex-col min-h-[1122px] bg-white text-slate-900 rounded-2xl shadow-sm border border-slate-200/90 border-t-4 border-t-[#17355c] pt-8 px-8 sm:pt-12 sm:px-12 pb-0 print:border-none print:shadow-none print:rounded-none print:p-0 print:min-h-[297mm]"
       >
         {sectionOrder.map((sectionId, index) => {
           // If this is an Empty Space (Spacer) block
@@ -1751,7 +1627,7 @@ export function CustomizableInvoiceGenerator({
           const isMenuOpen = activeSpacingMenu === sectionId;
 
           return (
-            <div key={sectionId} className="relative">
+            <div key={sectionId} className={`relative ${sectionId === "footer" ? "mt-auto" : ""}`}>
               {/* In-Between Add Space Divider (hover) */}
               <div className="relative -my-1.5 h-3 group/addspace flex items-center justify-center print:hidden">
                 <div className="absolute inset-x-8 border-t border-dashed border-amber-300 opacity-0 group-hover/addspace:opacity-100 transition-opacity" />
@@ -1773,7 +1649,7 @@ export function CustomizableInvoiceGenerator({
                 }`}
                 style={{
                   marginTop: `${spacing.marginTop}px`,
-                  marginBottom: `${spacing.marginBottom}px`,
+                  marginBottom: sectionId === "footer" ? "0px" : `${spacing.marginBottom}px`,
                   transform: spacing.offsetX ? `translateX(${spacing.offsetX}px)` : undefined,
                   transition: "margin 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
                 }}
@@ -2062,18 +1938,20 @@ export function CustomizableInvoiceGenerator({
           );
         })}
 
-        {/* In-Between Add Space Divider (bottom of page) */}
-        <div className="relative -my-1 h-3 group/addspace flex items-center justify-center print:hidden">
-          <div className="absolute inset-x-8 border-t border-dashed border-amber-300 opacity-0 group-hover/addspace:opacity-100 transition-opacity" />
-          <button
-            type="button"
-            onClick={() => handleAddSpacer(sectionOrder.length - 1)}
-            className="relative z-10 opacity-0 group-hover/addspace:opacity-100 scale-90 group-hover/addspace:scale-100 transition-all rounded-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2.5 py-0.5 text-[10px] shadow-sm flex items-center gap-1 cursor-pointer"
-            title="Insert empty space at the bottom"
-          >
-            <span>+ Add Empty Space Here</span>
-          </button>
-        </div>
+        {/* In-Between Add Space Divider (only when footer is not pinned last) */}
+        {sectionOrder[sectionOrder.length - 1] !== "footer" && (
+          <div className="relative -my-1 h-3 group/addspace flex items-center justify-center print:hidden">
+            <div className="absolute inset-x-8 border-t border-dashed border-amber-300 opacity-0 group-hover/addspace:opacity-100 transition-opacity" />
+            <button
+              type="button"
+              onClick={() => handleAddSpacer(sectionOrder.length - 1)}
+              className="relative z-10 opacity-0 group-hover/addspace:opacity-100 scale-90 group-hover/addspace:scale-100 transition-all rounded-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2.5 py-0.5 text-[10px] shadow-sm flex items-center gap-1 cursor-pointer"
+              title="Insert empty space at the bottom"
+            >
+              <span>+ Add Empty Space Here</span>
+            </button>
+          </div>
+        )}
       </div>
     );
   };
@@ -2099,11 +1977,11 @@ export function CustomizableInvoiceGenerator({
             value={currency}
             onChange={(e) => {
               const newCurr = e.target.value;
-              setCurrency(newCurr);
               const matchedCountry = INVOICE_COUNTRIES.find((c) => c.currency === newCurr);
               if (matchedCountry) {
-                setSelectedCountry(matchedCountry.key);
-                setSite(matchedCountry.site);
+                handleCountryChange(matchedCountry.key);
+              } else {
+                setCurrency(newCurr);
               }
             }}
             className="text-[12.5px] font-semibold text-slate-800 bg-transparent border border-slate-200 rounded-lg px-2 py-1 focus:outline-none"
@@ -2141,7 +2019,9 @@ export function CustomizableInvoiceGenerator({
                   if (o) {
                     setOrderId(o.id);
                     setToName(o.customer_name);
+                    setToCompany("");
                     setToEmail(o.customer_email);
+                    setToAddress("");
                     setSite(o.site);
                     setCurrency(o.currency);
                     if (o.site === "lk" || o.currency === "LKR") setSelectedCountry("lk");

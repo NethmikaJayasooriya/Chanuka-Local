@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 import type { Invoice, SectionSpacing } from "./invoices";
-import { formatInvoiceMoney, getCurrencySymbol, DEFAULT_SECTION_ORDER } from "./invoices";
+import { formatInvoiceDate, formatInvoiceMoney, getCurrencySymbol, DEFAULT_SECTION_ORDER } from "./invoices";
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace("#", "");
@@ -77,7 +77,7 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
         doc.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
         heightLeft -= pageHeight;
 
-        while (heightLeft > 0) {
+        while (heightLeft > 1) {
           position = heightLeft - imgHeight;
           doc.addPage();
           doc.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
@@ -118,6 +118,10 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
 
   const [themeR, themeG, themeB] = hexToRgb(invoice.theme_color || "#17355c");
   const currency = invoice.currency || "USD";
+
+  // Top dark blue letterhead stripe
+  doc.setFillColor(23, 53, 92);
+  doc.rect(0, 0, pageWidth, 1.2, "F");
   const currencySymbol = getCurrencySymbol(currency);
   const items = invoice.items || [];
   const status = invoice.status || "sent";
@@ -125,9 +129,11 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
   const invoiceTitle = (invoice.invoice_title || "INVOICE").toUpperCase();
 
   const layout = invoice.layout || {};
-  const sectionOrder = layout.section_order && layout.section_order.length > 0
+  const rawSections = (layout.section_order && layout.section_order.length > 0
     ? layout.section_order
-    : DEFAULT_SECTION_ORDER;
+    : DEFAULT_SECTION_ORDER
+  ).filter((s) => s !== "payment_and_notes");
+  const sectionOrder = rawSections.includes("footer") ? rawSections : [...rawSections, "footer"];
   const alignments = layout.section_alignments || {};
   const spacingMap = layout.section_spacing || {};
   const spacers = layout.spacers || {};
@@ -190,20 +196,20 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
       doc.setTextColor(100, 116, 139);
-      doc.text(invoice.from_email || "info@chanukajeewantha.com", senderX, y, { align: senderAlign });
+      doc.text(invoice.from_email || "info@chanukajeewantha.lk", senderX, y, { align: senderAlign });
 
       // Date
-      doc.text(`Date: ${invoice.issue_date || new Date().toISOString().split("T")[0]}`, metaX, y, {
+      doc.text(`Date: ${formatInvoiceDate(invoice.issue_date || new Date().toISOString().split("T")[0])}`, metaX, y, {
         align: metaAlign,
       });
 
       y += 4.5;
-      doc.text(invoice.from_phone || "+94 77 123 4567", senderX, y, { align: senderAlign });
+      doc.text(invoice.from_phone || "+94 77 390 2230", senderX, y, { align: senderAlign });
 
       if (invoice.due_date) {
         doc.setFont("helvetica", "bold");
         doc.setTextColor(180, 83, 9);
-        doc.text(`Due Date: ${invoice.due_date}`, metaX, y, { align: metaAlign });
+        doc.text(`Due Date: ${formatInvoiceDate(invoice.due_date)}`, metaX, y, { align: metaAlign });
         doc.setFont("helvetica", "normal");
         doc.setTextColor(100, 116, 139);
       }
@@ -212,7 +218,14 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
       doc.text(invoice.from_address || "Colombo, Sri Lanka", senderX, y, { align: senderAlign });
 
       // Status Badge (clean rounded pill matching preview)
-      const statusLabel = status === "paid" ? "PAID" : "PAYMENT DUE";
+      const statusLabel =
+        status === "paid"
+          ? "PAID"
+          : status === "overdue"
+          ? "OVERDUE"
+          : status === "draft"
+          ? "DRAFT"
+          : "PAYMENT DUE";
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8);
       const badgeW = status === "paid" ? 18 : 28;
@@ -247,11 +260,13 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
       doc.setTextColor(148, 163, 184);
       doc.text("BILLED TO", billX, y, { align: billAlign });
 
-      y += 5;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.setTextColor(15, 23, 42);
-      doc.text(invoice.to_name || "Client", billX, y, { align: billAlign });
+      if (invoice.to_name) {
+        y += 5;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.setTextColor(15, 23, 42);
+        doc.text(invoice.to_name, billX, y, { align: billAlign });
+      }
 
       if (invoice.to_company) {
         y += 4.5;
@@ -281,16 +296,18 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
       const itemsLeft = leftMargin + offsetMm;
       const itemsRight = rightMargin + offsetMm;
 
-      // Table Column Titles (clean, matching on-screen preview)
+      // Table Column Titles with subtle tint
+      doc.setFillColor(248, 250, 252);
+      doc.rect(itemsLeft, y, itemsRight - itemsLeft, 7, "F");
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text("DESCRIPTION", itemsLeft, y + 4.8);
+      doc.setTextColor(100, 116, 139);
+      doc.text("DESCRIPTION", itemsLeft + 3, y + 4.8);
       doc.text("QTY", itemsLeft + 107, y + 4.8, { align: "center" });
       doc.text(`RATE (${currencySymbol.trim()})`, itemsLeft + 137, y + 4.8, { align: "right" });
-      doc.text("AMOUNT", itemsRight, y + 4.8, { align: "right" });
+      doc.text("AMOUNT", itemsRight - 3, y + 4.8, { align: "right" });
 
-      y += 6.5;
+      y += 7;
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.35);
       doc.line(itemsLeft, y, itemsRight, y);
@@ -298,12 +315,19 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
       // Table Rows
       items.forEach((item) => {
         const descLines = doc.splitTextToSize(item.description || "Service", 95);
-        const rowHeight = Math.max(7.5, descLines.length * 4.5 + 3);
+        const detailLines = item.details ? doc.splitTextToSize(item.details, 95) : [];
+        const rowHeight = Math.max(8, descLines.length * 4.5 + detailLines.length * 4 + 3.5);
 
-        doc.setFont("helvetica", "normal");
+        doc.setFont("helvetica", "bold");
         doc.setFontSize(9.5);
         doc.setTextColor(30, 41, 59);
         doc.text(descLines, itemsLeft + 3, y + 5);
+        if (detailLines.length > 0) {
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          doc.setTextColor(100, 116, 139);
+          doc.text(detailLines, itemsLeft + 3, y + 5 + descLines.length * 4.5);
+        }
 
         doc.setFont("helvetica", "normal");
         doc.text(String(item.quantity || 1), itemsLeft + 107, y + 5, { align: "center" });
@@ -400,113 +424,31 @@ export async function downloadInvoiceAsPdf(invoice: Partial<Invoice>, targetElem
         align: "right",
       });
 
-    } else if (sectionId === "payment_and_notes") {
-      const payNotesAlign = alignments.payment_and_notes || (layout.payment_layout === "payment_right" ? "right" : "left");
-      
-      const payNotesLeft = leftMargin + offsetMm;
-      const payNotesRight = rightMargin + offsetMm;
-
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.4);
-      doc.line(payNotesLeft, y, payNotesRight, y);
-
-      y += 7;
-
-      const colWidth = 82;
-      const payLeft = (payNotesAlign === "right" ? leftMargin + colWidth + 10 : leftMargin) + offsetMm;
-      const notesLeft = (payNotesAlign === "right" ? leftMargin : leftMargin + colWidth + 10) + offsetMm;
-
-      // Payment Details
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.setTextColor(51, 65, 85);
-      doc.text("PAYMENT DETAILS", payLeft, y);
-
-      let payY = y + 5.5;
-      const pm = invoice.payment_methods || {};
-
-      doc.setFontSize(9);
-      if (pm.bank_name) {
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(100, 116, 139);
-        doc.text("Bank Name:", payLeft, payY);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(15, 23, 42);
-        doc.text(pm.bank_name, payLeft + 30, payY);
-        payY += 5;
-      }
-
-      if (pm.account_name) {
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(100, 116, 139);
-        doc.text("Account Name:", payLeft, payY);
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(15, 23, 42);
-        doc.text(pm.account_name, payLeft + 30, payY);
-        payY += 5;
-      }
-
-      if (pm.account_number) {
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(100, 116, 139);
-        doc.text("Account Number:", payLeft, payY);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.setTextColor(2, 6, 23);
-        doc.text(pm.account_number, payLeft + 30, payY);
-        doc.setFontSize(9);
-        payY += 5.5;
-      }
-
-      if (pm.swift_code) {
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(100, 116, 139);
-        doc.text("SWIFT / BIC:", payLeft, payY);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(15, 23, 42);
-        doc.text(pm.swift_code, payLeft + 30, payY);
-        payY += 5;
-      }
-
-      // Notes
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.setTextColor(51, 65, 85);
-      doc.text("NOTES & TERMS", notesLeft, y);
-
-      let notesY = y + 5.5;
-      if (invoice.notes) {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(9);
-        doc.setTextColor(51, 65, 85);
-        const noteLines = doc.splitTextToSize(invoice.notes, colWidth);
-        doc.text(noteLines, notesLeft, notesY);
-        notesY += noteLines.length * 4.8;
-      }
-
-      y = Math.max(payY, notesY);
-
     } else if (sectionId === "footer") {
-      const footerAlign = alignments.footer || layout.footer_align || "center";
-      const footerX = (footerAlign === "left" ? leftMargin : (footerAlign === "right" ? rightMargin : pageWidth / 2)) + offsetMm;
-      const footerTextPosition: "left" | "right" | "center" = footerAlign === "left" ? "left" : (footerAlign === "right" ? "right" : "center");
-
-      // Flow footer naturally matching preview
-      const footerTargetY = y + 8;
-
+      // Keep the solid dark blue footer bar + centered white mark pinned to the bottom of the A4 page
+      const footerBarHeight = 10.6;
+      const footerBarY = 297 - footerBarHeight;
+      if (y + 10 > footerBarY) {
+        doc.addPage();
+      }
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184);
       doc.text(
-        `${invoice.from_name || "Chanuka Jeewantha"} · ${invoice.from_title || "CV & Career Narrative Specialist"} · ${
-          invoice.from_website || "chanukajeewantha.com"
-        }`,
-        footerX,
-        footerTargetY,
-        { align: footerTextPosition }
+        `Thank you for choosing ${invoice.from_name || "Chanuka Jeewantha"} · Inquiries: ${invoice.from_phone || "+94 77 390 2230"}`,
+        pageWidth / 2,
+        footerBarY - 3.5,
+        { align: "center" }
       );
+      doc.setFillColor(23, 53, 92);
+      doc.rect(0, footerBarY, pageWidth, footerBarHeight, "F");
 
-      y = footerTargetY + 5;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(255, 255, 255);
+      doc.text("CJ", pageWidth / 2, footerBarY + 6.8, { align: "center" });
+
+      y = 297;
     }
 
     // Apply empty space below (marginBottom)

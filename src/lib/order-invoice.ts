@@ -91,7 +91,7 @@ export async function getOrCreateOrderInvoice(order: OrderLike): Promise<Invoice
     from_name: "Chanuka Jeewantha",
     from_title: "CV & Career Branding Specialist",
     from_email: siteKey === "lk" ? "info@chanukajeewantha.lk" : "info@chanukajeewantha.com",
-    from_phone: "+94 77 123 4567",
+    from_phone: "+94 77 390 2230",
     from_address: "Colombo, Sri Lanka",
     from_website: siteKey === "lk" ? "https://chanukajeewantha.lk" : "https://chanukajeewantha.com",
     to_name: order.customer_name || "Valued Client",

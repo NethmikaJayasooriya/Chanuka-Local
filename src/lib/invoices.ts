@@ -136,6 +136,20 @@ export function formatInvoiceMoney(amount: number, currency: string = "USD"): st
   })}`;
 }
 
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Formats ISO date strings (YYYY-MM-DD) cleanly as "09 Dec 2026". */
+export function formatInvoiceDate(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (!match) return dateStr;
+  const year = match[1];
+  const monthIdx = Number(match[2]) - 1;
+  const day = match[3];
+  const month = SHORT_MONTHS[monthIdx];
+  return month ? `${day} ${month} ${year}` : dateStr;
+}
+
 export function computeInvoiceTotals(
   items: Array<{ quantity: number; unit_price: number }>,
   discountType: "percentage" | "fixed" | "none",
@@ -178,11 +192,11 @@ export function generateInvoiceNumber(prefix = "INV"): string {
 export const DEFAULT_INVOICE_TEMPLATE = {
   from_name: "Chanuka Jeewantha",
   from_title: "CV & Career Branding Specialist",
-  from_email: "info@chanukajeewantha.com",
-  from_phone: "+94 77 000 0000",
+  from_email: "info@chanukajeewantha.lk",
+  from_phone: "+94 77 390 2230",
   from_address: "Colombo, Sri Lanka",
-  from_website: "https://chanukajeewantha.com",
-  currency: "USD",
+  from_website: "https://chanukajeewantha.lk",
+  currency: "LKR",
   notes: "Thank you for trusting Chanuka Jeewantha with your career branding. Your documents are tailored to meet rigorous international ATS and executive recruiter standards.",
   terms: "Payment is due within 7 days. Your consultation and personalized revision rounds commence upon payment confirmation.",
   payment_methods: {

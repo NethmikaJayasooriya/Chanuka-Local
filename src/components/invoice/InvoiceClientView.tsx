@@ -4,10 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   type Invoice,
+  formatInvoiceDate,
   formatInvoiceMoney,
   getCurrencySymbol,
 } from "@/lib/invoices";
 import { downloadInvoiceAsPdf } from "@/lib/generateInvoicePdf";
+import logoMark from "../../../public/logo-mark.png";
 
 interface Props {
   invoice: Invoice;
@@ -59,12 +61,13 @@ export function InvoiceClientView({ invoice }: Props) {
   const billToAlign = alignments.bill_to || (invoice.layout?.client_layout === "client_right" ? "right" : (invoice.layout?.client_layout === "centered" ? "center" : "left"));
   const itemsAlign = alignments.items || "left";
   const totalsAlign = alignments.totals || invoice.layout?.totals_align || "right";
-  const payNotesAlign = alignments.payment_and_notes || (invoice.layout?.payment_layout === "payment_right" ? "right" : "left");
   const footerAlign = alignments.footer || invoice.layout?.footer_align || "center";
 
-  const sectionOrder = invoice.layout?.section_order && invoice.layout.section_order.length > 0
+  const rawSections = (invoice.layout?.section_order && invoice.layout.section_order.length > 0
     ? invoice.layout.section_order
-    : ["header", "bill_to", "items", "totals", "payment_and_notes", "footer"];
+    : ["header", "bill_to", "items", "totals", "footer"]
+  ).filter((s) => s !== "payment_and_notes");
+  const sectionOrder = rawSections.includes("footer") ? rawSections : [...rawSections, "footer"];
 
   const sectionSpacing = invoice.layout?.section_spacing || {};
   const spacers = invoice.layout?.spacers || {};
@@ -82,12 +85,26 @@ export function InvoiceClientView({ invoice }: Props) {
             : "text-left"
         }`}
       >
-        <span
-          className="text-[22px] sm:text-[25px] font-black tracking-tight block leading-tight"
-          style={{ color: themeColor }}
+        <div
+          className={`flex items-center gap-2.5 ${
+            headerAlign === "center" ? "justify-center" : headerAlign === "right" ? "sm:justify-end" : ""
+          }`}
         >
-          {invoice.from_name}
-        </span>
+          <img
+            src={logoMark.src}
+            alt=""
+            width={logoMark.width}
+            height={logoMark.height}
+            style={{ height: "20px", width: "auto" }}
+            className="shrink-0"
+          />
+          <span
+            className="text-[22px] sm:text-[25px] font-black tracking-tight block leading-tight"
+            style={{ color: themeColor }}
+          >
+            {invoice.from_name}
+          </span>
+        </div>
         {invoice.from_title && (
           <p className="text-[13px] font-medium text-slate-500 mt-0.5">
             {invoice.from_title}
@@ -125,12 +142,12 @@ export function InvoiceClientView({ invoice }: Props) {
           </p>
           <p>
             <span className="text-slate-400">Date:</span>{" "}
-            <span className="text-slate-700">{invoice.issue_date}</span>
+            <span className="text-slate-700 tabular-nums">{formatInvoiceDate(invoice.issue_date)}</span>
           </p>
           {invoice.due_date && (
             <p>
               <span className="text-slate-400">Due Date:</span>{" "}
-              <span className="text-slate-900 font-semibold">{invoice.due_date}</span>
+              <span className="text-slate-900 font-semibold tabular-nums">{formatInvoiceDate(invoice.due_date)}</span>
             </p>
           )}
           <div className="pt-1">
@@ -138,10 +155,18 @@ export function InvoiceClientView({ invoice }: Props) {
               className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                 invoice.status === "paid"
                   ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : invoice.status === "overdue"
+                  ? "bg-rose-50 text-rose-800 border-rose-200"
                   : "bg-slate-100 text-slate-700 border-slate-200"
               }`}
             >
-              {invoice.status === "paid" ? "✓ Paid" : "Payment Due"}
+              {invoice.status === "paid"
+                ? "✓ Paid"
+                : invoice.status === "overdue"
+                ? "Overdue"
+                : invoice.status === "draft"
+                ? "Draft"
+                : "Payment Due"}
             </span>
           </div>
         </div>
@@ -195,26 +220,29 @@ export function InvoiceClientView({ invoice }: Props) {
     <div className={`my-6 ${itemsAlign === "right" ? "text-right" : itemsAlign === "center" ? "text-center" : "text-left"}`}>
       <table className="w-full text-left text-[13.5px]">
         <thead>
-          <tr className="border-b-2 border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            <th className="py-2.5">Description</th>
+          <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th className="py-2.5 pl-2.5 pr-3">Description</th>
             <th className="py-2.5 px-3 text-center w-16">Qty</th>
             <th className="py-2.5 px-3 text-right w-28">Rate ({currencySymbol.trim()})</th>
-            <th className="py-2.5 pl-3 text-right w-32">Amount</th>
+            <th className="py-2.5 pl-3 pr-2.5 text-right w-32">Amount</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {invoice.items.map((item, idx) => (
             <tr key={item.id || idx}>
-              <td className="py-3 align-top font-medium text-slate-800">
-                {item.description}
+              <td className="py-3.5 pl-2.5 pr-3 align-top">
+                <span className="font-semibold text-slate-800 block">{item.description}</span>
+                {item.details && (
+                  <span className="mt-0.5 block text-[11.5px] text-slate-500">{item.details}</span>
+                )}
               </td>
-              <td className="py-3 px-3 align-top text-center text-slate-600">
+              <td className="py-3.5 px-3 align-top text-center text-slate-600 tabular-nums">
                 {item.quantity}
               </td>
-              <td className="py-3 px-3 align-top text-right text-slate-600 font-mono">
+              <td className="py-3.5 px-3 align-top text-right text-slate-600 font-sans tabular-nums">
                 {Number(item.unit_price).toLocaleString("en-US", { minimumFractionDigits: 2 })}
               </td>
-              <td className="py-3 pl-3 align-top text-right font-bold text-slate-900 font-mono">
+              <td className="py-3.5 pl-3 pr-2.5 align-top text-right font-bold text-slate-900 font-sans tabular-nums">
                 {currencySymbol}
                 {Number(item.total).toLocaleString("en-US", { minimumFractionDigits: 2 })}
               </td>
@@ -239,7 +267,7 @@ export function InvoiceClientView({ invoice }: Props) {
       <div className="w-64 space-y-2 text-[13.5px] border-t border-slate-200 pt-3">
         <div className="flex justify-between text-slate-600">
           <span>Subtotal</span>
-          <span className="font-semibold text-slate-800 font-mono">
+          <span className="font-semibold text-slate-800 font-sans tabular-nums">
             {formatInvoiceMoney(invoice.subtotal, invoice.currency)}
           </span>
         </div>
@@ -249,7 +277,7 @@ export function InvoiceClientView({ invoice }: Props) {
             <span>
               Discount {invoice.discount_type === "percentage" ? `(${invoice.discount_value}%)` : ""}
             </span>
-            <span className="font-semibold font-mono">
+            <span className="font-semibold font-sans tabular-nums">
               -{formatInvoiceMoney(invoice.discount_amount, invoice.currency)}
             </span>
           </div>
@@ -258,7 +286,7 @@ export function InvoiceClientView({ invoice }: Props) {
         {invoice.tax_amount > 0 && (
           <div className="flex justify-between text-slate-600 text-[12.5px]">
             <span>Tax ({invoice.tax_rate}%)</span>
-            <span className="font-semibold font-mono">
+            <span className="font-semibold font-sans tabular-nums">
               +{formatInvoiceMoney(invoice.tax_amount, invoice.currency)}
             </span>
           </div>
@@ -266,7 +294,7 @@ export function InvoiceClientView({ invoice }: Props) {
 
         <div className="border-t-2 border-slate-300 pt-2 flex justify-between items-baseline">
           <span className="text-[15px] font-bold text-slate-900 uppercase">Total Due</span>
-          <span className="text-[20px] font-black font-mono" style={{ color: themeColor }}>
+          <span className="text-[20px] font-black font-sans tabular-nums" style={{ color: themeColor }}>
             {formatInvoiceMoney(invoice.total, invoice.currency)}
           </span>
         </div>
@@ -274,84 +302,26 @@ export function InvoiceClientView({ invoice }: Props) {
     </div>
   );
 
-  // 5. Payment Details & Notes (High-contrast, crystal clear executive design)
-  const renderPaymentAndNotes = () => {
-    const paymentBlock = invoice.payment_methods && (
-      <div key="pay" className={payNotesAlign === "right" ? "sm:text-right text-left" : "text-left"}>
-        <span className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500 block mb-3">
-          Payment Details
-        </span>
-        <div className="space-y-2 text-[13.5px]">
-          {invoice.payment_methods.bank_name && (
-            <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-              <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Bank:</span>
-              <span className="font-bold text-slate-900">{invoice.payment_methods.bank_name}</span>
-            </div>
-          )}
-          {invoice.payment_methods.account_name && (
-            <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-              <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Account Name:</span>
-              <span className="font-semibold text-slate-900">{invoice.payment_methods.account_name}</span>
-            </div>
-          )}
-          {invoice.payment_methods.account_number && (
-            <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-              <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">Account No:</span>
-              <span className="font-extrabold font-mono text-[15px] tracking-wider text-slate-950">
-                {invoice.payment_methods.account_number}
-              </span>
-            </div>
-          )}
-          {invoice.payment_methods.swift_code && (
-            <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-              <span className="text-slate-500 font-medium sm:w-28 shrink-0 text-[12.5px]">SWIFT / BIC:</span>
-              <span className="font-bold font-mono tracking-wider text-slate-900">
-                {invoice.payment_methods.swift_code}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-
-    const notesBlock = invoice.notes && (
-      <div key="notes" className={payNotesAlign === "right" ? "sm:text-right text-left" : "text-left"}>
-        <span className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500 block mb-3">
-          Notes
-        </span>
-        <p className="text-slate-700 text-[13px] leading-relaxed whitespace-pre-line">
-          {invoice.notes}
-        </p>
-      </div>
-    );
-
-    if (!paymentBlock && !notesBlock) return null;
-
-    return (
-      <div
-        className={`border-t border-slate-200 pt-6 text-[12.5px] ${
-          payNotesAlign === "center"
-            ? "max-w-md mx-auto space-y-6"
-            : "grid grid-cols-1 sm:grid-cols-2 gap-8"
-        }`}
-      >
-        {payNotesAlign === "right" ? [notesBlock, paymentBlock] : [paymentBlock, notesBlock]}
-      </div>
-    );
-  };
-
-  // 6. Footer
+  // 5. Dark blue footer band (40px) with centered logo
   const renderFooter = () => (
-    <div
-      className={`border-t border-slate-100 pt-4 text-[11.5px] text-slate-400 ${
-        footerAlign === "left"
-          ? "text-left"
-          : footerAlign === "right"
-          ? "text-right"
-          : "text-center"
-      }`}
-    >
-      {invoice.from_name} · {invoice.from_title} · {invoice.from_website}
+    <div>
+      <p className="pb-3 text-center text-[11.5px] text-slate-400">
+        Thank you for choosing {invoice.from_name || "Chanuka Jeewantha"}
+        {invoice.from_phone ? ` · Inquiries: ${invoice.from_phone}` : ""}
+      </p>
+      <div
+        style={{ height: "40px" }}
+        className="-mx-8 sm:-mx-12 rounded-b-2xl flex h-[40px] items-center justify-center bg-[#17355c] px-8 sm:px-12 print:mx-0 print:rounded-none"
+      >
+        <img
+          src={logoMark.src}
+          alt="Chanuka Jeewantha"
+          width={logoMark.width}
+          height={logoMark.height}
+          style={{ height: "20px", width: "auto", filter: "brightness(0) invert(1)" }}
+          className="h-5 w-auto shrink-0"
+        />
+      </div>
     </div>
   );
 
@@ -360,7 +330,6 @@ export function InvoiceClientView({ invoice }: Props) {
     bill_to: renderBillTo,
     items: renderItems,
     totals: renderTotals,
-    payment_and_notes: renderPaymentAndNotes,
     footer: renderFooter,
   };
 
@@ -447,7 +416,7 @@ export function InvoiceClientView({ invoice }: Props) {
          ------------------------------------------------------------- */}
       <div
         id="invoice-paper"
-        className="mx-auto max-w-3xl bg-white text-slate-900 rounded-2xl shadow-sm p-8 sm:p-12 border border-slate-200/90 print:border-none print:shadow-none print:rounded-none print:p-0"
+        className="mx-auto max-w-3xl min-h-[1122px] flex flex-col bg-white text-slate-900 rounded-2xl shadow-sm border border-slate-200/90 border-t-4 border-t-[#17355c] pt-8 px-8 sm:pt-12 sm:px-12 pb-0 print:border-none print:shadow-none print:rounded-none print:p-0 print:min-h-[297mm]"
       >
         {sectionOrder.map((secId) => {
           if (secId.startsWith("spacer-")) {
@@ -464,12 +433,14 @@ export function InvoiceClientView({ invoice }: Props) {
           const fn = sectionMap[secId];
           if (!fn) return null;
           const spacing = sectionSpacing[secId] || { marginTop: 16, marginBottom: 20, offsetX: 0 };
+          const isFooter = secId === "footer";
           return (
             <div
               key={secId}
               style={{
-                marginTop: `${spacing.marginTop ?? 16}px`,
-                marginBottom: `${spacing.marginBottom ?? 20}px`,
+                marginTop: isFooter ? "auto" : `${spacing.marginTop ?? 16}px`,
+                paddingTop: isFooter ? `${spacing.marginTop ?? 16}px` : undefined,
+                marginBottom: isFooter ? "0px" : `${spacing.marginBottom ?? 20}px`,
                 transform: spacing.offsetX ? `translateX(${spacing.offsetX}px)` : undefined,
               }}
             >
