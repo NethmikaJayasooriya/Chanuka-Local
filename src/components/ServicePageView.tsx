@@ -4,7 +4,8 @@ import Link from "next/link";
 import { PageHeader } from "./PageHeader";
 import { AnswerBox, JsonLd } from "./Seo";
 import { AUTHOR_PATH, serviceLd, webPageLd } from "@/lib/seo";
-import { BASE_PRICES, SIGNATURE_PRICES, usd } from "@/lib/pricing";
+import { usd } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 import { site } from "@/lib/site";
 import type { ServicePage } from "@/lib/services";
 
@@ -23,9 +24,10 @@ function Tick() {
   );
 }
 
-export function ServicePageView({ service }: { service: ServicePage }) {
+export async function ServicePageView({ service }: { service: ServicePage }) {
+  const pricing = await getLivePricing();
   const fromPrice = service.packageService
-    ? BASE_PRICES[service.packageService]["under-2"]
+    ? pricing.tierPrices.essential[service.packageService]["under-2"]
     : null;
 
   return (
@@ -48,8 +50,8 @@ export function ServicePageView({ service }: { service: ServicePage }) {
           description: service.metaDescription,
           path: `/${service.slug}`,
           serviceType: service.name,
-          lowPrice: service.packageService ? BASE_PRICES[service.packageService]["under-2"] : undefined,
-          highPrice: service.packageService ? SIGNATURE_PRICES[service.packageService]["over-10"] : undefined,
+          lowPrice: service.packageService ? pricing.tierPrices.essential[service.packageService]["under-2"] : undefined,
+          highPrice: service.packageService ? pricing.tierPrices.signature[service.packageService]["over-10"] : undefined,
           packageService: service.packageService,
         })}
       />
@@ -72,7 +74,7 @@ export function ServicePageView({ service }: { service: ServicePage }) {
         <section className="border-b border-line py-10">
           <div className="container-page">
             <h2 className="display text-[24px] text-ink">What does {service.name.toLowerCase()} cost in Sri Lanka?</h2>
-            <div className="mt-5"><PriceList service={service.packageService} /></div>
+            <div className="mt-5"><PriceList service={service.packageService} pricing={pricing} /></div>
             <p className="mt-5 text-sm leading-relaxed text-muted">Essential is team-crafted under Chanuka’s supervision and quality-checked by him. Signature is personally crafted by <Link href={AUTHOR_PATH} className="font-semibold text-brand">{site.name}, CPRW, CPCC</Link>, with 30-day support. <Link href="/how-it-works" className="underline">See the process</Link>.</p>
           </div>
         </section>

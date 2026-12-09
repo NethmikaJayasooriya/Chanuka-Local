@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { TierSelector } from "./TierSelector";
 import {
+  DEFAULT_PRICING,
   tiers,
+  type PricingConfig,
   type TierId,
-  deliveries,
   levels,
   packages,
   quote,
@@ -14,14 +15,13 @@ import {
   getPackageDisplayName,
   services,
   type ServiceId,
-  TIER_PRICES,
   type Package,
   type DeliveryId,
   type LevelId,
 } from "@/lib/pricing";
 import { whatsappUrl } from "@/lib/site";
 
-export function Configurator() {
+export function Configurator({ pricing = DEFAULT_PRICING }: { pricing?: PricingConfig }) {
   // Step expansion state: 1 = Career Level, 2 = Package Options, 3 = Turnaround Speed
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | null>(1);
   // Which steps the visitor has actually chosen (so the green ticks only
@@ -102,10 +102,10 @@ export function Configurator() {
     };
   }, [activeServices]);
 
-  const q = useMemo(() => quote(pkg, level, delivery, tier), [pkg, level, delivery, tier]);
+  const q = useMemo(() => quote(pkg, level, delivery, tier, pricing), [pkg, level, delivery, tier, pricing]);
 
   const levelObj = levels.find((l) => l.id === level);
-  const deliveryOption = deliveries.find((d) => d.id === delivery);
+  const deliveryOption = pricing.deliveries.find((d) => d.id === delivery);
   const pkgDisplayName = getPackageDisplayName(pkg, level);
 
   const step2Summary = useMemo(() => {
@@ -445,7 +445,7 @@ export function Configurator() {
                           const sId = p.includes[0] as ServiceId;
                           const isSelected = activeServices.includes(sId);
                           const name = services[sId]?.name || p.name;
-                          const servicePrice = TIER_PRICES[tier][sId][level];
+                          const servicePrice = pricing.tierPrices[tier][sId][level];
 
                           const isConflicting =
                             (!isSelected && sId === "foreign-cv" && activeServices.includes("cv")) ||
@@ -583,7 +583,7 @@ export function Configurator() {
 
                   {activeStep === 3 && (
                     <div className="border-t border-line/60 p-2.5 sm:p-3 bg-sand/10 space-y-1.5">
-                      {deliveries.map((d) => {
+                      {pricing.deliveries.map((d) => {
                         const isSelected = d.id === delivery;
 
                         return (

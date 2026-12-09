@@ -85,7 +85,7 @@ const nav = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/invoices", label: "Invoices" },
   { href: "/admin/submissions", label: "CV briefs" },
-  { href: "/admin/pricing", label: "Global pricing", comOnly: true },
+  { href: "/admin/pricing", label: "Pricing", lkOnly: true },
   { href: "/admin/blog", label: "Blog" },
   { href: "/admin/pages", label: "SEO Pages" },
   { href: "/admin/team", label: "Team access", ownerOnly: true },
@@ -352,7 +352,7 @@ export function AdminShell({
               </div>
             </div>
             <nav className="mt-2 space-y-1">
-              {nav.filter((n) => (!("ownerOnly" in n && n.ownerOnly) || role === "owner") && (!("comOnly" in n && n.comOnly) || sites.includes("com"))).map((n) => (
+              {nav.filter((n) => (!("ownerOnly" in n && n.ownerOnly) || role === "owner") && (!("comOnly" in n && n.comOnly) || sites.includes("com")) && (!("lkOnly" in n && n.lkOnly) || sites.includes("lk"))).map((n) => (
                 <Link
                   key={n.href}
                   href={n.href}

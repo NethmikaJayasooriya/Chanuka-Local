@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ConversionFooter } from "@/components/ConversionFooter";
 import { PageHeader } from "@/components/PageHeader";
-import { BASE_PRICES, usd } from "@/lib/pricing";
+import { usd } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 import { servicePages } from "@/lib/services";
 
 export const metadata: Metadata = pageMetadata({
@@ -12,7 +13,8 @@ export const metadata: Metadata = pageMetadata({
   path: "/services",
 });
 
-export default function ServicesHubPage() {
+export default async function ServicesHubPage() {
+  const pricing = await getLivePricing();
   return (
     <>
       <PageHeader
@@ -27,7 +29,7 @@ export default function ServicesHubPage() {
       <section className="py-14 lg:py-20">
         <div className="container-page grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {servicePages.map((s, i) => {
-            const from = s.packageService ? BASE_PRICES[s.packageService]["under-2"] : null;
+            const from = s.packageService ? pricing.tierPrices.essential[s.packageService]["under-2"] : null;
             return (
               <Link
                 key={s.slug}

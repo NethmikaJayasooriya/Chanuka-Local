@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { SITE_KEY } from "@/lib/site";
 import { supabaseConfigured } from "@/lib/supabase/guard";
 import { resolveOrder } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 import { InputError, readJsonBody, inputText } from "@/lib/request-validation";
 
 export const runtime = "nodejs";
@@ -33,7 +34,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, reason: error instanceof InputError ? error.reason : "bad_request" }, { status: error instanceof InputError ? error.status : 400 });
   }
 
-  const selection = resolveOrder(b.package_id, b.level_id, b.delivery_id, b.tier_id);
+  const pricing = await getLivePricing();
+  const selection = resolveOrder(b.package_id, b.level_id, b.delivery_id, b.tier_id, pricing);
   if (!selection) {
     return NextResponse.json({ ok: false, reason: "invalid_order" }, { status: 400 });
   }

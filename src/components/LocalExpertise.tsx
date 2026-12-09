@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { BASE_PRICES, formatLKR } from "@/lib/pricing";
+import { DEFAULT_PRICING, formatLKR, type PricingConfig } from "@/lib/pricing";
 import { site, whatsappUrl } from "@/lib/site";
 
-export function LocalExpertise() {
+export function LocalExpertise({ pricing = DEFAULT_PRICING }: { pricing?: PricingConfig }) {
   return (
     <section className="border-b border-line bg-paper py-12 sm:py-16 lg:py-20">
       <div className="container-page grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
@@ -22,8 +22,8 @@ export function LocalExpertise() {
           <dl className="mt-5 divide-y divide-line text-[14px]">
             {[
               ["Your writer", "Chanuka Jeewantha, CPRW, CPCC"],
-              ["CV writing", `From ${formatLKR(BASE_PRICES.cv["under-2"])}`],
-              ["LinkedIn optimization", `From ${formatLKR(BASE_PRICES.linkedin["under-2"])}`],
+              ["CV writing", `From ${formatLKR(pricing.tierPrices.essential.cv["under-2"])}`],
+              ["LinkedIn optimization", `From ${formatLKR(pricing.tierPrices.essential.linkedin["under-2"])}`],
               ["Delivery", "Standard: 5 to 7 days; express options available"],
               ["Coverage", "Online across Sri Lanka, including Colombo, Kandy and Galle"],
               ["Revisions", "One revision round included"],

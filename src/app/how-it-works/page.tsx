@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ConversionFooter } from "@/components/ConversionFooter";
 import { PageHeader } from "@/components/PageHeader";
 import { Process } from "@/components/Process";
-import { deliveries } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 
 export const metadata: Metadata = pageMetadata({
   title: "How it works",
@@ -32,7 +32,8 @@ const expectations = [
   },
 ];
 
-export default function HowItWorksPage() {
+export default async function HowItWorksPage() {
+  const pricing = await getLivePricing();
   return (
     <>
       <PageHeader
@@ -88,7 +89,7 @@ export default function HowItWorksPage() {
           </p>
 
           <div className="mt-8 grid gap-5 sm:grid-cols-3">
-            {deliveries.map((d) => (
+            {pricing.deliveries.map((d) => (
               <div key={d.id} className="rounded-[14px] border border-line bg-surface p-6">
                 <h3 className="display text-[18px] text-ink">{d.name}</h3>
                 <p className="mt-1.5 text-[14px] text-muted">{d.window}</p>

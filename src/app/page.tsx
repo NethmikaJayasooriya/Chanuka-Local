@@ -11,6 +11,7 @@ import { Reviews } from "@/components/Reviews";
 import { Services } from "@/components/Services";
 import { SriLankaGuides } from "@/components/SriLankaGuides";
 import { TrustBar } from "@/components/TrustBar";
+import { getLivePricing } from "@/lib/pricing-live";
 
 
 export const metadata = pageMetadata({
@@ -22,14 +23,15 @@ export const metadata = pageMetadata({
   languages: homeCluster(),
 });
 
-export default function HomePage() {
+export default async function HomePage() {
+  const pricing = await getLivePricing();
   return (
     <>
       <JsonLd data={webPageLd({ name: "CV writing and LinkedIn optimization in Sri Lanka", description: site.tagline, path: "/" })} />
       <Hero />
       <TrustBar />
-      <LocalExpertise />
-      <Configurator />
+      <LocalExpertise pricing={pricing} />
+      <Configurator pricing={pricing} />
       <Services />
       <Process />
       <Reviews />

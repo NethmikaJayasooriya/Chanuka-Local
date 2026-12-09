@@ -4,6 +4,7 @@ import { SITE_KEY } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseConfigured } from "@/lib/supabase/guard";
 import { resolveOrder } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 import { isPayHereConfigured } from "@/lib/payhere";
 import { randomUUID } from "node:crypto";
 import { InputError, assertSameOrigin, inputText, readLimitedBody } from "@/lib/request-validation";
@@ -82,7 +83,8 @@ export async function POST(request: Request) {
           const o = JSON.parse(String(orderRaw));
           if (!o || typeof o !== "object" || Array.isArray(o)) throw new InputError("invalid_order");
           const [prefix, suffix] = String(o.package_id ?? "").split(":");
-          const selection = resolveOrder(suffix ?? prefix, o.level_id, o.delivery_id, suffix ? prefix : "essential");
+          const pricing = await getLivePricing();
+          const selection = resolveOrder(suffix ?? prefix, o.level_id, o.delivery_id, suffix ? prefix : "essential", pricing);
           if (!selection) throw new InputError("invalid_order");
           const { data, error } = await db
             .from("orders")

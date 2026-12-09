@@ -7,7 +7,6 @@ import { PaymentStatusPoller } from "@/components/PaymentStatusPoller";
 import { PageHeader } from "@/components/PageHeader";
 import {
   type TierId,
-  deliveries,
   levels,
   packages,
   resolvePackage,
@@ -15,6 +14,7 @@ import {
   type DeliveryId,
   type LevelId,
 } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 import { site } from "@/lib/site";
 import { getMyOrder } from "@/lib/customer";
 import { requireUser, supabaseConfigured } from "@/lib/supabase/guard";
@@ -227,10 +227,11 @@ export default async function CheckoutPage({
   }
 
   // -------- Legacy / guest checkout (no account) --------
+  const pricing = await getLivePricing();
   const tier: TierId = params.tier === "signature" ? "signature" : "essential";
   const pkg = resolvePackage(params.package) ?? packages[4];
   const level = (levels.find((l) => l.id === params.level)?.id ?? "3-to-9") as LevelId;
-  const delivery = (deliveries.find((d) => d.id === params.delivery)?.id ?? "normal") as DeliveryId;
+  const delivery = (pricing.deliveries.find((d) => d.id === params.delivery)?.id ?? "normal") as DeliveryId;
 
   redirect(`/order?package=${pkg.id}&level=${level}&delivery=${delivery}&tier=${tier}`);
 }

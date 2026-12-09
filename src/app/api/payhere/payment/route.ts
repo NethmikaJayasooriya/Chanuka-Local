@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { supabaseConfigured } from "@/lib/supabase/guard";
 import { resolveOrder } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 import { SITE_KEY } from "@/lib/site";
 import { InputError, readJsonBody } from "@/lib/request-validation";
 import {
@@ -91,9 +92,10 @@ export async function POST(request: Request) {
 
   // New local orders persist an explicit tier:package selection.
   // Older or repriced orders need an invoice review, never a silent price change.
+  const pricing = await getLivePricing();
   const parts = String(order.package_id ?? "").split(":");
   const selection = parts.length === 2
-    ? resolveOrder(parts[1], order.level_id, order.delivery_id, parts[0])
+    ? resolveOrder(parts[1], order.level_id, order.delivery_id, parts[0], pricing)
     : null;
   if (!selection || Number(order.total_usd) !== selection.total_usd) {
     return noStore({ ok: false, reason: "price_mismatch" }, 409);

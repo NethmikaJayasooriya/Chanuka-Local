@@ -40,9 +40,6 @@ export const SIGNATURE_PRICES: typeof BASE_PRICES = {
 };
 export const TIER_PRICES = { essential: BASE_PRICES, signature: SIGNATURE_PRICES };
 export const listedServices: ServiceId[] = ["cv", "linkedin", "cover-letter", "foreign-cv", "cv-review"];
-export function pricingSummary(service: ServiceId = "cv"): string {
-  return tiers.map((tier) => `${tier.name}: ${levels.map((level) => `${level.hint} ${formatLKR(TIER_PRICES[tier.id][service][level.id])}`).join("; ")}`).join(". ");
-}
 
 export const BUNDLE_DISCOUNT: Record<number, number> = {
   1: 0,
@@ -174,6 +171,40 @@ export function getPackageDisplayName(pkg: Package, level: LevelId): string {
   return pkg.name;
 }
 
+export type DeliveryOption = {
+  id: DeliveryId;
+  name: string;
+  window: string;
+  surcharge: number;
+  note: string;
+};
+
+export type PricingConfig = {
+  tierPrices: Record<TierId, Record<ServiceId, Record<LevelId, number>>>;
+  deliveries: DeliveryOption[];
+  bundleDiscount: Record<number, number>;
+};
+
+export const DEFAULT_PRICING: PricingConfig = {
+  tierPrices: TIER_PRICES,
+  deliveries,
+  bundleDiscount: BUNDLE_DISCOUNT,
+};
+
+export function pricingSummary(
+  service: ServiceId = "cv",
+  config: PricingConfig = DEFAULT_PRICING,
+): string {
+  return tiers
+    .map(
+      (tier) =>
+        `${tier.name}: ${levels
+          .map((level) => `${level.hint} ${formatLKR(config.tierPrices[tier.id][service][level.id])}`)
+          .join("; ")}`,
+    )
+    .join(". ");
+}
+
 export type Quote = {
   listPrice: number;
   bundleSaving: number;
@@ -185,17 +216,23 @@ export type Quote = {
   serviceBreakdown: Array<{ serviceId: ServiceId; name: string; price: number }>;
 };
 
-export function quote(pkg: Package, level: LevelId, delivery: DeliveryId, tier: TierId = "essential"): Quote {
+export function quote(
+  pkg: Package,
+  level: LevelId,
+  delivery: DeliveryId,
+  tier: TierId = "essential",
+  config: PricingConfig = DEFAULT_PRICING,
+): Quote {
   const incs = getPackageIncludes(pkg, level);
   const serviceBreakdown = incs.map((s) => ({
     serviceId: s,
     name: services[s]?.name ?? s,
-    price: TIER_PRICES[tier][s][level],
+    price: config.tierPrices[tier][s][level],
   }));
   const listPrice = serviceBreakdown.reduce((sum, item) => sum + item.price, 0);
-  const discount = BUNDLE_DISCOUNT[incs.length] ?? 0;
+  const discount = config.bundleDiscount[incs.length] ?? 0;
   const subtotal = Math.round(listPrice * (1 - discount));
-  const surcharge = deliveries.find((d) => d.id === delivery)?.surcharge ?? 0;
+  const surcharge = config.deliveries.find((d) => d.id === delivery)?.surcharge ?? 0;
   const deliveryFee = Math.round(subtotal * surcharge);
 
   return {
@@ -236,10 +273,16 @@ export function resolvePackage(packageId: unknown): Package | null {
 }
 
 /** Server-side selection validation. Never accept a customer-supplied price. */
-export function resolveOrder(packageId: unknown, levelId: unknown, deliveryId: unknown, tierId: unknown) {
+export function resolveOrder(
+  packageId: unknown,
+  levelId: unknown,
+  deliveryId: unknown,
+  tierId: unknown,
+  config: PricingConfig = DEFAULT_PRICING,
+) {
   const pkg = resolvePackage(packageId);
   const level = levels.find((item) => item.id === levelId);
-  const delivery = deliveries.find((item) => item.id === deliveryId);
+  const delivery = config.deliveries.find((item) => item.id === deliveryId);
   const tier = tiers.find((item) => item.id === tierId);
   if (!pkg || !level || !delivery || !tier) return null;
   return {
@@ -249,7 +292,7 @@ export function resolveOrder(packageId: unknown, levelId: unknown, deliveryId: u
     level_name: level.name,
     delivery_id: delivery.id,
     delivery_window: delivery.window,
-    total_usd: quote(pkg, level.id, delivery.id, tier.id).total,
+    total_usd: quote(pkg, level.id, delivery.id, tier.id, config).total,
   };
 }
 
@@ -258,6 +301,6 @@ export function usd(value: number): string {
 }
 
 /** Cheapest total for a package, used for the "from" price on cards. */
-export function fromPrice(pkg: Package): number {
-  return quote(pkg, "under-2", "normal").total;
+export function fromPrice(pkg: Package, config: PricingConfig = DEFAULT_PRICING): number {
+  return quote(pkg, "under-2", "normal", "essential", config).total;
 }

@@ -8,9 +8,10 @@ import { AUTH_ON, ensureAccount } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/client";
 import { GoogleButton } from "@/components/account/GoogleButton";
 import {
+  DEFAULT_PRICING,
   tiers,
+  type PricingConfig,
   type TierId,
-  deliveries,
   levels,
   packages,
   resolvePackage,
@@ -19,7 +20,6 @@ import {
   services,
   formatLKR,
   usd,
-  TIER_PRICES,
   type Package,
   type ServiceId,
   type DeliveryId,
@@ -71,6 +71,7 @@ export function OrderWizard({
   initialCountry = "",
   initialRole = "",
   preconfigured = false,
+  pricing = DEFAULT_PRICING,
 }: {
   initialTier?: TierId;
   initialPackage: string;
@@ -79,6 +80,7 @@ export function OrderWizard({
   initialCountry?: string;
   initialRole?: string;
   preconfigured?: boolean;
+  pricing?: PricingConfig;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -244,10 +246,10 @@ export function OrderWizard({
     setConflictAction(null);
     setSelectedServices((prev) => [...prev, serviceId]);
   };
-  const q = useMemo(() => quote(pkg, level, delivery, tier), [pkg, level, delivery, tier]);
+  const q = useMemo(() => quote(pkg, level, delivery, tier, pricing), [pkg, level, delivery, tier, pricing]);
   const packageName = `${tiers.find((item) => item.id === tier)!.name} · ${getPackageDisplayName(pkg, level)}`;
   const levelName = levels.find((l) => l.id === level)?.name ?? "";
-  const deliveryOption = deliveries.find((d) => d.id === delivery);
+  const deliveryOption = pricing.deliveries.find((d) => d.id === delivery);
 
   const set = (k: keyof Details) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setDetails((d) => ({ ...d, [k]: e.target.value }));
@@ -473,7 +475,7 @@ Notes: ${details.notes || "-"}`;
                     const sId = p.includes[0] as ServiceId;
                     const isSelected = activeServices.includes(sId);
                     const name = services[sId]?.name || p.name;
-                    const servicePrice = TIER_PRICES[tier][sId][level];
+                    const servicePrice = pricing.tierPrices[tier][sId][level];
                     const isConflicting =
                       (!isSelected && sId === "foreign-cv" && activeServices.includes("cv")) ||
                       (!isSelected && sId === "cv" && activeServices.includes("foreign-cv"));
@@ -565,7 +567,7 @@ Notes: ${details.notes || "-"}`;
               <div>
                 <h2 className="text-[15px] font-semibold text-ink">Delivery speed</h2>
                 <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
-                  {deliveries.map((d) => (
+                  {pricing.deliveries.map((d) => (
                     <button
                       key={d.id}
                       type="button"

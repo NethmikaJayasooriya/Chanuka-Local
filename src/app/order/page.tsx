@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { OrderWizard } from "@/components/OrderWizard";
 import { PageHeader } from "@/components/PageHeader";
-import { deliveries, levels, resolvePackage, type DeliveryId, type LevelId } from "@/lib/pricing";
+import { levels, resolvePackage, type DeliveryId, type LevelId } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 
 export const metadata: Metadata = {
   title: "Start your order",
@@ -22,6 +23,7 @@ export default async function OrderPage({
   }>;
 }) {
   const params = await searchParams;
+  const pricing = await getLivePricing();
 
   // Did the visitor arrive with a package already chosen (from the home
   // configurator or a country CTA)? If so, the wizard skips the re-selection
@@ -32,7 +34,7 @@ export default async function OrderPage({
   const initialLevel = levels.some((l) => l.id === params.level)
     ? (params.level as LevelId)
     : "3-to-9";
-  const initialDelivery = deliveries.some((d) => d.id === params.delivery)
+  const initialDelivery = pricing.deliveries.some((d) => d.id === params.delivery)
     ? (params.delivery as DeliveryId)
     : "normal";
   const initialCountry = params.country || "";
@@ -60,6 +62,7 @@ export default async function OrderPage({
             initialCountry={initialCountry}
             initialRole={initialRole}
             preconfigured={preconfigured}
+            pricing={pricing}
           />
         </div>
       </section>

@@ -5,13 +5,13 @@ import { PageHeader } from "@/components/PageHeader";
 import {
   tiers,
   type TierId,
-  deliveries,
   levels,
   packages,
   quote,
   type DeliveryId,
   type LevelId,
 } from "@/lib/pricing";
+import { getLivePricing } from "@/lib/pricing-live";
 import { getMyOrder } from "@/lib/customer";
 import { isPayHereConfigured } from "@/lib/payhere";
 import { requireUser, supabaseConfigured } from "@/lib/supabase/guard";
@@ -65,17 +65,18 @@ export default async function IntakePage({
     redirect("/order");
   }
 
+  const pricing = await getLivePricing();
   const tier: TierId = params.tier === "signature" ? "signature" : "essential";
   const tierName = tiers.find((item) => item.id === tier)!.name;
   const pkg = packages.find((p) => p.id === params.package);
   const level = levels.find((l) => l.id === (params.level as LevelId));
-  const delivery = deliveries.find((d) => d.id === (params.delivery as DeliveryId));
+  const delivery = pricing.deliveries.find((d) => d.id === (params.delivery as DeliveryId));
 
   const summary = pkg
     ? [`${tierName} · ${pkg.name}`, level?.name, delivery?.window].filter(Boolean).join(" · ")
     : undefined;
 
-  const q = pkg && level && delivery ? quote(pkg, level.id, delivery.id, tier) : null;
+  const q = pkg && level && delivery ? quote(pkg, level.id, delivery.id, tier, pricing) : null;
 
   const order: OrderInfo | undefined = pkg
     ? {

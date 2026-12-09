@@ -1,12 +1,14 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { canManageSite, requireAdmin, type AdminSite } from "@/lib/supabase/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { landingPath } from "@/lib/landing";
 import { submitToIndexNow } from "@/lib/indexnow";
 import { getOrCreateOrderInvoice } from "@/lib/order-invoice";
+import { deliveries as defaultDeliveries, levels, services, tiers, type DeliveryId, type LevelId, type ServiceId, type TierId } from "@/lib/pricing";
+import { LK_PRICING_TAG } from "@/lib/pricing-live";
 
 function slugify(s: string) {
   return s
@@ -197,6 +199,121 @@ export async function savePrices(form: FormData) {
 
   revalidatePath("/admin/pricing");
   revalidatePath("/", "layout"); // prices feed the whole public site
+}
+
+export async function saveLkPrices(form: FormData): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin("lk");
+  const db = createAdminClient();
+
+  const validTiers = new Set<TierId>(tiers.map((t) => t.id));
+  const validLevels = new Set<LevelId>(levels.map((l) => l.id));
+  const validServices = new Set<ServiceId>(Object.keys(services) as ServiceId[]);
+
+  const priceRows: { tier_id: TierId; service_id: ServiceId; level_id: LevelId; price_lkr: number }[] = [];
+  for (const [key, value] of form.entries()) {
+    const m = key.match(/^price:([^:]+):([^:]+):([^:]+)$/);
+    if (!m) continue;
+    const [, tierId, serviceId, levelId] = m;
+    if (
+      !validTiers.has(tierId as TierId) ||
+      !validServices.has(serviceId as ServiceId) ||
+      !validLevels.has(levelId as LevelId)
+    ) {
+      return { ok: false, error: `Unknown pricing key: ${tierId} / ${serviceId} / ${levelId}` };
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      return {
+        ok: false,
+        error: `Invalid LKR amount for ${tierId} ${services[serviceId as ServiceId].name}. Enter a whole number 0 or higher.`,
+      };
+    }
+    priceRows.push({
+      tier_id: tierId as TierId,
+      service_id: serviceId as ServiceId,
+      level_id: levelId as LevelId,
+      price_lkr: Math.round(parsed),
+    });
+  }
+
+  if (priceRows.length > 0) {
+    const { error } = await db
+      .from("lk_service_prices")
+      .upsert(priceRows, { onConflict: "tier_id,service_id,level_id" });
+    if (error) {
+      return { ok: false, error: `Service prices save failed: ${error.message}` };
+    }
+  }
+
+  const deliveryIds = form.getAll("delivery_id") as string[];
+  const deliveryRows: {
+    id: DeliveryId;
+    name: string;
+    window_label: string;
+    surcharge_pct: number;
+    sort: number;
+  }[] = [];
+
+  for (const [idx, id] of deliveryIds.entries()) {
+    const fallback = defaultDeliveries.find((d) => d.id === id);
+    if (!fallback) {
+      return { ok: false, error: `Unknown delivery option: ${id}` };
+    }
+    const rawSurcharge = form.get(`surcharge:${id}`);
+    const surcharge = Number(rawSurcharge);
+    if (!Number.isFinite(surcharge) || surcharge < 0) {
+      return { ok: false, error: `Invalid surcharge for ${fallback.name}. Enter a decimal (e.g. 0.2 for +20%).` };
+    }
+    const window_label = String(form.get(`window:${id}`) ?? "").trim() || fallback.window;
+    const name = String(form.get(`name:${id}`) ?? "").trim() || fallback.name;
+    deliveryRows.push({
+      id: fallback.id,
+      name,
+      window_label,
+      surcharge_pct: surcharge,
+      sort: idx + 1,
+    });
+  }
+
+  if (deliveryRows.length > 0) {
+    const { error } = await db
+      .from("lk_delivery_options")
+      .upsert(deliveryRows, { onConflict: "id" });
+    if (error) {
+      return { ok: false, error: `Delivery options save failed: ${error.message}` };
+    }
+  }
+
+  const bundleCounts = form.getAll("bundle_count") as string[];
+  const bundleRows: { service_count: number; discount_pct: number }[] = [];
+  for (const c of bundleCounts) {
+    const serviceCount = Number(c);
+    const rawDiscount = form.get(`discount:${c}`);
+    const discount = Number(rawDiscount);
+    if (!Number.isInteger(serviceCount) || serviceCount < 1 || serviceCount > 10) {
+      return { ok: false, error: `Invalid bundle service count: ${c}` };
+    }
+    if (!Number.isFinite(discount) || discount < 0 || discount >= 1) {
+      return { ok: false, error: `Invalid discount for ${c} services. Enter a decimal between 0 and 0.99.` };
+    }
+    bundleRows.push({ service_count: serviceCount, discount_pct: discount });
+  }
+
+  if (bundleRows.length > 0) {
+    const { error } = await db
+      .from("lk_bundle_discounts")
+      .upsert(bundleRows, { onConflict: "service_count" });
+    if (error) {
+      return { ok: false, error: `Bundle discounts save failed: ${error.message}` };
+    }
+  }
+
+  updateTag(LK_PRICING_TAG);
+  revalidateTag(LK_PRICING_TAG, { expire: 0 });
+  revalidatePath("/admin/pricing");
+  revalidatePath("/", "layout");
+
+  return { ok: true };
 }
 
 // ================= SEO landing pages =================
